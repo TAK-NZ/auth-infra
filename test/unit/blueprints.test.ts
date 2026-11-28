@@ -764,3 +764,29 @@ describe('LDAP flow (tak-ldap-setup.yaml)', () => {
     expect(brand.attrs?.branding_custom_css).toContain('.pf-l-stack__item:has(ak-user-token-list)');
   });
 });
+
+// --- Sessions (tak-flows.yaml) ----------------------------------------------------------------------------------
+
+describe('web login session (tak-flows.yaml)', () => {
+  const flows = loadBlueprint('tak-flows.yaml').entries;
+  const login = entry(flows, 'authentik_stages_user_login.userloginstage', { name: 'tak-authentication-login' });
+
+  test('a session ends 16 hours after the login, and no known-device cookie is set', () => {
+    // seconds=0 would mean "until the browser closes", which on a phone never happens
+    expect(login.attrs?.session_duration).toBe('hours=16');
+    expect(login.attrs?.remember_device).toBe('seconds=0');
+    expect(login.attrs?.remember_me_offset).toBe('seconds=0');
+  });
+
+  test('no rule reads the known-device flag, so dropping the cookie changes no decision', () => {
+    for (const file of fs.readdirSync(BLUEPRINT_DIR).filter((f) => f.endsWith('.yaml'))) {
+      expect(fs.readFileSync(path.join(BLUEPRINT_DIR, file), 'utf8')).not.toMatch(/known_device|authentik_device/);
+    }
+  });
+
+  test('the passkey flow and the password flow log in through the same stage', () => {
+    for (const slug of ['tak-auth', 'tak-passkey']) {
+      expect(bindingsOf(flows, slug).map((b) => b.stage)).toContain('tak-authentication-login');
+    }
+  });
+});

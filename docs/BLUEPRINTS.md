@@ -153,6 +153,16 @@ it is an API call.
 password change flow `default-password-change` stay on every instance, so each starts with the deny stage
 `tak-flow-disabled-deny` (order -100). The copy of the passkey flow `tak-passwordless-flow`, which only the
 Demo and Test instances had, is deleted by `tak-cleanup.yaml`.
+### Sessions
+`tak-authentication-login` (the login stage of `tak-auth` and `tak-passkey`) ends a web session 16 hours after the
+login. The time is fixed at the login and is not renewed by use. Before, `session_duration` was `seconds=0`, which
+means "until the browser is closed" and on a phone is for ever. 16 hours covers a long day of an operation and
+ends overnight. CloudTAK and TAKTeamManager keep their own sessions, so the limit shows only at the next
+sign-in to Authentik (the user settings, or a fresh single sign-on), which is a passkey tap. The known-device
+cookie (`remember_device`) is off: no rule reads it, it only adds a 30-day cookie on the device, and it only
+set a flag in the login event. Other sessions of the user are not ended at a login (a person may use two
+devices). A lost phone is handled by an administrator, who ends the sessions with the MFA reset or by suspending
+the account. The LDAP flow has its own login stage with a one-hour session (see LDAP passwords).
 ### Activation and recovery
 `tak-recovery-flow` serves first activation and recovery. Both start with an identified user, either through the
 email link of the self-service recovery or through the one-time link that TAK Team Manager makes with
