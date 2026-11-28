@@ -26,7 +26,7 @@ run the rule as `count` first and look at who sends the header before switching 
 
 ### Why the rate rule excludes the LDAP flow
 The LDAP outpost runs its bind flow through this load balancer, so every bind comes from the VPC's NAT address.
-`ldap-authentication-flow` only runs for an authenticated outpost, so excluding it does not open anything up.
+`tak-ldap-authentication-flow` only runs for an authenticated outpost, so excluding it does not open anything up.
 Paths are URL-decoded and normalised before they are matched, so `..` or `%2e%2e` cannot be used to step around
 the exclusion. WAF counts the real connection address here, which a client cannot forge.
 

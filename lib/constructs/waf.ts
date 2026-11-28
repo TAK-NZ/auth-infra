@@ -51,7 +51,7 @@ export const WAF_DEFAULTS = {
 
 // Flow executor path, and the LDAP flow that the LDAP outpost runs through this load balancer
 const EXECUTOR_PATH = '/api/v3/flows/executor/';
-const LDAP_FLOW_PATH = '/api/v3/flows/executor/ldap-authentication-flow/';
+const LDAP_FLOW_PATH = '/api/v3/flows/executor/tak-ldap-authentication-flow/';
 
 // Decode %2e%2e and similar, then resolve ../ and //, so a crafted path cannot slip past the prefix match
 const PATH_TRANSFORMS: wafv2.CfnWebACL.TextTransformationProperty[] = [

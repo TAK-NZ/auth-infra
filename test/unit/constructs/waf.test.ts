@@ -91,7 +91,7 @@ describe('AuthWaf', () => {
       const [include, exclude] = rate.ScopeDownStatement.AndStatement.Statements;
       expect(include.ByteMatchStatement.SearchString).toBe('/api/v3/flows/executor/');
       expect(exclude.NotStatement.Statement.ByteMatchStatement.SearchString).toBe(
-        '/api/v3/flows/executor/ldap-authentication-flow/'
+        '/api/v3/flows/executor/tak-ldap-authentication-flow/'
       );
       for (const s of [include, exclude.NotStatement.Statement]) {
         expect(s.ByteMatchStatement.PositionalConstraint).toBe('STARTS_WITH');

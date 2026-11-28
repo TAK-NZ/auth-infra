@@ -494,7 +494,9 @@ describe('passwords (tak-flows.yaml, tak-ldap-setup.yaml)', () => {
   });
   test('exactly one password stage is listed on the user settings page', () => {
     // A password stage with a configure flow is listed as "Change password"; the others must have none.
-    const stages = [...flows, ...ldap].filter((e) => e.model === 'authentik_stages_password.passwordstage');
+    const stages = [...flows, ...ldap].filter(
+      (e) => e.model === 'authentik_stages_password.passwordstage' && e.state !== 'absent'
+    );
     const listed = stages.filter((e) => e.attrs?.configure_flow !== null).map((e) => e.identifiers?.name);
     expect(listed).toEqual(['tak-authentication-password']);
   });
@@ -672,5 +674,93 @@ describe('TAKTeamManager service role (tak-teammanager-setup.yaml)', () => {
     }
     const other = permissions.filter((p) => /authentik_(flows|stages_(?!authenticator_)|policies|providers|outposts|blueprints)/.test(p));
     expect(other).toEqual([]);
+  });
+});
+
+// --- LDAP: app passwords only for humans (tak-ldap-setup.yaml) ----------------------------------------------------
+
+describe('LDAP flow (tak-ldap-setup.yaml)', () => {
+  const ldap = loadBlueprint('tak-ldap-setup.yaml').entries;
+  const FLOW = 'tak-ldap-authentication-flow';
+  // In this file the flow and stages are referenced with !KeyOf, which leaves the id of the entry (a string).
+  const idOf = (id: string | undefined) => ldap.find((e) => e.id === id)?.identifiers;
+  const bindings = ldap
+    .filter((e) => e.model === 'authentik_flows.flowstagebinding' && idOf(e.identifiers?.target as string)?.slug === FLOW)
+    .map((e) => ({
+      order: e.identifiers?.order as number,
+      stage: String(idOf(e.identifiers?.stage as string)?.name),
+      entry: e,
+      policies: ldap
+        .filter((p) => p.model === 'authentik_policies.policybinding' && p.identifiers?.target === e.id)
+        .map((p) => `${p.attrs?.negate ? 'not ' : ''}${idOf(p.identifiers?.policy as string)?.name}`)
+    }))
+    .sort((a, b) => a.order - b.order);
+  const summarise = (b: (typeof bindings)[number]) => [b.order, b.stage, b.policies];
+
+  test('a human meets the app password stage, an exempt user the stage that also takes a password', () => {
+    const strict = entry(ldap, 'authentik_stages_password.passwordstage', { name: 'tak-ldap-password-app-password' });
+    expect(strict.attrs?.backends).toEqual(['authentik.core.auth.TokenBackend']);
+    const exempt = entry(ldap, 'authentik_stages_password.passwordstage', { name: 'tak-ldap-password-exempt' });
+    expect(exempt.attrs?.backends).toEqual(
+      expect.arrayContaining(['authentik.core.auth.InbuiltBackend', 'authentik.core.auth.TokenBackend'])
+    );
+    // neither stage may be listed as "Change password" on the user settings page
+    expect(strict.attrs?.configure_flow).toBeNull();
+    expect(exempt.attrs?.configure_flow).toBeNull();
+  });
+
+  test('the identification stage has no password field of its own, so the two stages after it decide', () => {
+    const stage = entry(ldap, 'authentik_stages_identification.identificationstage', { name: 'ldap-identification-stage' });
+    expect(stage.attrs?.password_stage).toBeNull();
+    expect(stage.attrs?.user_fields).toEqual(['username']);
+    expect(stage.attrs?.pretend_user_exists).toBe(true);
+  });
+
+  test('the flow is identification, then the exempt stage or the app password stage, then login', () => {
+    expect(bindings.map(summarise)).toEqual([
+      [10, 'ldap-identification-stage', []],
+      [20, 'tak-ldap-password-exempt', ['tak-ldap-is-exempt']],
+      [21, 'tak-ldap-password-app-password', ['not tak-ldap-is-exempt']],
+      [30, 'ldap-authentication-login', []]
+    ]);
+    for (const b of bindings.filter((x) => x.order === 20 || x.order === 21)) {
+      // every policy must pass, and the policy is asked when the stage is reached: the user is only known by then
+      expect(b.entry.attrs?.policy_engine_mode).toBe('all');
+      expect(b.entry.attrs?.evaluate_on_plan).toBe(false);
+      expect(b.entry.attrs?.re_evaluate_policies).toBe(true);
+    }
+  });
+
+  test('the policy exempts service accounts and break-glass members, and nobody it does not know', () => {
+    const policy = entry(ldap, 'authentik_policies_expression.expressionpolicy', { name: 'tak-ldap-is-exempt' });
+    const expression = policy.attrs?.expression as string;
+    expect(expression).toContain("request.context.get('pending_user')");
+    expect(expression).toMatch(/if user is None:\s+return False/);
+    expect(expression).toContain("'service_account'");
+    expect(expression).toContain("'internal_service_account'");
+    expect(expression).toContain("name='tak-break-glass'");
+    // an error in the policy must not exempt anyone
+    for (const b of ldap.filter((e) => e.model === 'authentik_policies.policybinding')) {
+      expect(b.attrs?.failure_result).toBe(false);
+    }
+  });
+
+  test('the provider uses the new flow, and the old flow and password stage are deleted after it', () => {
+    const provider = entry(ldap, 'authentik_providers_ldap.ldapprovider', { name: 'LDAP' });
+    expect(provider.attrs?.authorization_flow).toBe(FLOW);
+    const index = (e: Entry) => ldap.indexOf(e);
+    const oldFlow = entry(ldap, 'authentik_flows.flow', { slug: 'ldap-authentication-flow' });
+    const oldStage = entry(ldap, 'authentik_stages_password.passwordstage', { name: 'ldap-authentication-password' });
+    expect(oldFlow.state).toBe('absent');
+    expect(oldStage.state).toBe('absent');
+    // deleting a flow deletes the provider that uses it, so this order matters
+    expect(index(oldFlow)).toBeGreaterThan(index(provider));
+    expect(index(oldStage)).toBeGreaterThan(index(provider));
+  });
+
+  test('the Tokens and App passwords card is hidden on the user settings page', () => {
+    const branding = loadBlueprint('tak-branding-change.yaml').entries;
+    const brand = entry(branding, 'authentik_brands.brand', { domain: 'authentik-default' });
+    expect(brand.attrs?.branding_custom_css).toContain('.pf-l-stack__item:has(ak-user-token-list)');
   });
 });
