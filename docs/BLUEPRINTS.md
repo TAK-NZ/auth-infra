@@ -215,9 +215,20 @@ exist, meets the strict stage. An error in the policy exempts nobody.
 The earlier flow `ldap-authentication-flow` and its password stage are deleted at the end of the file, after the
 provider has been pointed at the new flow. They are not in `tak-cleanup.yaml` because deleting a flow also
 deletes the provider that uses it, and the order of the two files is not fixed.
-The outpost caches a successful bind for the login session (one hour), so a standing-password bind that worked
-before the deploy can keep working until the outpost restarts. A deploy restarts it, because the image tag
-includes `buildRevision`.
+**Restart the LDAP service after the deploy that brings this change.** The outpost reads the slug of its login
+flow once and keeps it: it logs "Update providers" when the provider changes but goes on asking for the old
+flow. Authentik answers 404 for the deleted `ldap-authentication-flow`, so until the outpost restarts every new
+LDAP bind fails (TAK Server, ETL accounts and people alike; logins that the outpost has cached keep working).
+On Test the deploy did not restart the service (the image is a CDK asset that does not change with
+`buildRevision`), and with pre-built images the new outpost may start before the blueprint has repointed the
+provider. So do not rely on the deploy: once `tak-ldap-setup.yaml` has been applied (the provider shows
+`tak-ldap-authentication-flow` in the Authentik admin interface), force a new deployment of the LDAP service:
+```
+aws ecs update-service --cluster <base-infra cluster> --service <LDAP service of this stack> --force-new-deployment
+```
+The restart also clears the bind results the outpost caches for the login session (one hour), so a
+standing-password bind that worked before the deploy stops working then, not an hour later. A later change of the
+LDAP flow's slug needs the same restart.
 The brand CSS also hides the "Tokens and App passwords" card on the Credentials page of the user settings. This
 is cosmetic: the API is unchanged, and a token made through it cannot last longer than 30 minutes. App passwords
 for devices come from TAKTeamManager.
