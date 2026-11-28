@@ -716,14 +716,15 @@ describe('LDAP flow (tak-ldap-setup.yaml)', () => {
     expect(stage.attrs?.pretend_user_exists).toBe(true);
   });
 
-  test('the flow is identification, then the exempt stage or the app password stage, then login', () => {
+  test('the flow is identification, then the exempt stage or the app password stage, then one of two login stages', () => {
     expect(bindings.map(summarise)).toEqual([
       [10, 'ldap-identification-stage', []],
       [20, 'tak-ldap-password-exempt', ['tak-ldap-is-exempt']],
       [21, 'tak-ldap-password-app-password', ['not tak-ldap-is-exempt']],
-      [30, 'ldap-authentication-login', []]
+      [30, 'ldap-authentication-login', ['not tak-ldap-is-bind-service']],
+      [31, 'tak-ldap-login-bind-service', ['tak-ldap-is-bind-service']]
     ]);
-    for (const b of bindings.filter((x) => x.order === 20 || x.order === 21)) {
+    for (const b of bindings.filter((x) => x.policies.length > 0)) {
       // every policy must pass, and the policy is asked when the stage is reached: the user is only known by then
       expect(b.entry.attrs?.policy_engine_mode).toBe('all');
       expect(b.entry.attrs?.evaluate_on_plan).toBe(false);
@@ -743,6 +744,31 @@ describe('LDAP flow (tak-ldap-setup.yaml)', () => {
     for (const b of ldap.filter((e) => e.model === 'authentik_policies.policybinding')) {
       expect(b.attrs?.failure_result).toBe(false);
     }
+  });
+
+  test('a bind is remembered for 5 minutes, and only the TAK Server bind account gets 1 hour', () => {
+    // The outpost keeps an accepted pair until the session of the login stage ends, so this is how long a
+    // changed password, an expired app password or a suspension is ignored.
+    const short = entry(ldap, 'authentik_stages_user_login.userloginstage', { name: 'ldap-authentication-login' });
+    const long = entry(ldap, 'authentik_stages_user_login.userloginstage', { name: 'tak-ldap-login-bind-service' });
+    expect(short.attrs?.session_duration).toBe('minutes=5');
+    expect(long.attrs?.session_duration).toBe('hours=1');
+    // The short stage is the one that needs no condition on the bind account, so every other user, unknown names
+    // and a policy that does not run meet it.
+    const [shortBinding, longBinding] = [30, 31].map((o) => bindings.find((b) => b.order === o)!);
+    expect(shortBinding.policies).toEqual(['not tak-ldap-is-bind-service']);
+    expect(longBinding.policies).toEqual(['tak-ldap-is-bind-service']);
+  });
+
+  test('the bind account is found by the username the blueprint creates it with, and an unknown name is not it', () => {
+    const policy = entry(ldap, 'authentik_policies_expression.expressionpolicy', { name: 'tak-ldap-is-bind-service' });
+    // !Format [template, argument] loads as a list once the tag is dropped
+    const [template, argument] = policy.attrs?.expression as string[];
+    expect(template).toMatch(/if user is None or user\.pk is None:\s+return False/);
+    expect(template).toContain('return user.username == %r');
+    expect(argument).toBe('username'); // the context variable that the user entry is created from
+    const account = entry(ldap, 'authentik_core.user', { username: 'username' });
+    expect(account.attrs?.type).toBe('service_account');
   });
 
   test('the provider uses the new flow, and the old flow and password stage are deleted after it', () => {

@@ -236,9 +236,22 @@ provider. So do not rely on the deploy: once `tak-ldap-setup.yaml` has been appl
 ```
 aws ecs update-service --cluster <base-infra cluster> --service <LDAP service of this stack> --force-new-deployment
 ```
-The restart also clears the bind results the outpost caches for the login session (one hour), so a
-standing-password bind that worked before the deploy stops working then, not an hour later. A later change of the
-LDAP flow's slug needs the same restart.
+The restart also clears the bind results the outpost caches, so a standing-password bind that worked before
+the deploy stops working then, not later. A later change of the LDAP flow's slug needs the same restart.
+**How long a bind is remembered.** The outpost keeps an accepted (account, password) pair until the session of
+the login stage ends, and reuse does not renew it. That sets how long a changed password, a rotated `ckadmin`
+password, a suspension, an MFA reset, or an app password that has expired or been deleted goes on working: an app
+password lasts until its expiry plus this time. The flow has two login stages for it. `ldap-authentication-login`
+(order 30) remembers a bind for 5 minutes and is the default, so a human, a device account, a service account,
+`tak-break-glass` and an unknown name all get it. `tak-ldap-login-bind-service` (order 31) remembers it for 1 hour
+and is for the TAK Server bind account only (the username the blueprint creates, `ldapservice` by default),
+chosen by the policy `tak-ldap-is-bind-service`. That account binds every few seconds and a flow run takes
+seconds (about 1.8 s at the median on Demo), so a long cache keeps TAK Server logins working through a slow or
+unavailable Authentik. Five minutes still covers the burst of binds that one action makes, and a short cache costs
+little for accounts that bind rarely: on Demo, 8 of the 9 repeat binds by non-bind accounts came within 10
+seconds. After a rotation of the `ckadmin` password the old one stops working within 5 minutes, without a restart.
+The outpost also keeps a refused bind, so a password that was refused is not accepted again until the outpost
+restarts, even if the account's password is then set to that value.
 The brand CSS also hides the "Tokens and App passwords" card on the Credentials page of the user settings. This
 is cosmetic: the API is unchanged, and a token made through it cannot last longer than 30 minutes. App passwords
 for devices come from TAKTeamManager.

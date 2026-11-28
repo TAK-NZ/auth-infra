@@ -94,16 +94,46 @@ entries:
     model: authentik_stages_identification.identificationstage
     state: present
     id: ldap-identification-stage
+  # The outpost keeps an accepted (account, password) pair until the session of the login stage ends, so the
+  # login stage sets how long a changed password, an expired or deleted app password, a suspension or an MFA reset
+  # goes on being ignored. Everyone gets 5 minutes, which still covers the burst of binds that one action makes (a
+  # CloudTAK login, an enrolment). Only the TAK Server bind account keeps 1 hour: it binds every few seconds, a
+  # flow run takes seconds, and a long cache keeps TAK Server logins working through a slow or unavailable
+  # Authentik. The short stage is the default, so an unknown name, a human, a device and `tak-break-glass` all get it.
+  - attrs:
+      geoip_binding: bind_continent
+      network_binding: bind_asn
+      remember_me_offset: seconds=0
+      session_duration: minutes=5
+    identifiers:
+        name: ldap-authentication-login
+    model: authentik_stages_user_login.userloginstage
+    state: present
+    id: ldap-authentication-login
   - attrs:
       geoip_binding: bind_continent
       network_binding: bind_asn
       remember_me_offset: seconds=0
       session_duration: hours=1
     identifiers:
-        name: ldap-authentication-login
+      name: tak-ldap-login-bind-service
     model: authentik_stages_user_login.userloginstage
     state: present
-    id: ldap-authentication-login
+    id: tak-ldap-login-bind-service
+  - model: authentik_policies_expression.expressionpolicy
+    id: tak-ldap-is-bind-service
+    identifiers:
+      name: tak-ldap-is-bind-service
+    attrs:
+      execution_logging: false
+      expression: !Format
+        - |
+          user = request.context.get('pending_user')
+          # An unknown name puts in a user that is not saved (pk is None): it is not the bind account.
+          if user is None or user.pk is None:
+              return False
+          return user.username == %r
+        - !Context username
   - model: authentik_policies_expression.expressionpolicy
     id: tak-ldap-is-exempt
     identifiers:
@@ -176,9 +206,9 @@ entries:
       negate: true
       timeout: 30
   - attrs:
-      evaluate_on_plan: true
+      evaluate_on_plan: false
       invalid_response_action: retry
-      policy_engine_mode: any
+      policy_engine_mode: all
       re_evaluate_policies: true
     identifiers:
       order: 30
@@ -187,6 +217,38 @@ entries:
     model: authentik_flows.flowstagebinding
     state: present
     id: ldap-authentication-login-binding
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf ldap-authentication-login-binding
+      order: 0
+      policy: !KeyOf tak-ldap-is-bind-service
+    attrs:
+      enabled: true
+      failure_result: false
+      negate: true
+      timeout: 30
+  - attrs:
+      evaluate_on_plan: false
+      invalid_response_action: retry
+      policy_engine_mode: all
+      re_evaluate_policies: true
+    identifiers:
+      order: 31
+      stage: !KeyOf tak-ldap-login-bind-service
+      target: !KeyOf tak-ldap-authentication-flow
+    model: authentik_flows.flowstagebinding
+    state: present
+    id: tak-ldap-login-bind-service-binding
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf tak-ldap-login-bind-service-binding
+      order: 0
+      policy: !KeyOf tak-ldap-is-bind-service
+    attrs:
+      enabled: true
+      failure_result: false
+      negate: false
+      timeout: 30
   - model: authentik_providers_ldap.ldapprovider
     id: provider
     state: present
