@@ -735,7 +735,7 @@ describe('LDAP flow (tak-ldap-setup.yaml)', () => {
     const policy = entry(ldap, 'authentik_policies_expression.expressionpolicy', { name: 'tak-ldap-is-exempt' });
     const expression = policy.attrs?.expression as string;
     expect(expression).toContain("request.context.get('pending_user')");
-    expect(expression).toMatch(/if user is None:\s+return False/);
+    expect(expression).toMatch(/if user is None or user\.pk is None:\s+return False/);
     expect(expression).toContain("'service_account'");
     expect(expression).toContain("'internal_service_account'");
     expect(expression).toContain("name='tak-break-glass'");

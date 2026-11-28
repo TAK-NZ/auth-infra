@@ -112,7 +112,9 @@ entries:
       execution_logging: false
       expression: |
         user = request.context.get('pending_user')
-        if user is None:
+        # For a name that does not exist the identification stage puts in a user that is not saved (pk is None).
+        # Asking such a user for its groups raises, which Authentik records as a policy_exception event.
+        if user is None or user.pk is None:
             return False
         if user.type in ('service_account', 'internal_service_account'):
             return True
