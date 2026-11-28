@@ -35,19 +35,41 @@ entries:
       name: LDAP Service account
       type: service_account
       password: !Context password
+  # The flow the LDAP outpost runs for every bind (TAK Server, CloudTAK local login, devices).
+  #
+  # Humans (`internal` users) bind with an app password only: a standing password is refused, so a password
+  # that was phished or reused cannot be used over LDAP, where no passkey or second factor can be asked for.
+  # An app password is a token the user cannot make last longer than 30 minutes, or one that TAKTeamManager makes
+  # for a device. Exempt: service accounts (machine users, `ldapservice`, device accounts), which have no
+  # standing human password, and the members of `tak-break-glass`, the sealed CloudTAK administrator.
+  #
+  # Authentik offers one password stage per identification stage, so the choice is made by two password stages
+  # bound after it, with the exemption policy deciding which one the user meets. The strict stage is the one
+  # with no condition on the user being exempt: an unknown user (the identification stage pretends that every
+  # user exists) and every human meet it.
   - attrs:
       authentication: require_outpost
       denied_action: message_continue
       designation: authentication
       layout: stacked
-      name: ldap-authentication-flow
+      name: tak-ldap-authentication-flow
       policy_engine_mode: any
-      title: ldap-authentication-flow
+      title: tak-ldap-authentication-flow
     identifiers:
-      slug: ldap-authentication-flow
+      slug: tak-ldap-authentication-flow
     model: authentik_flows.flow
     state: present
-    id: ldap-authentication-flow
+    id: tak-ldap-authentication-flow
+  - attrs:
+      backends:
+      - authentik.core.auth.TokenBackend
+      configure_flow: null
+      failed_attempts_before_cancel: 5
+    identifiers:
+      name: tak-ldap-password-app-password
+    model: authentik_stages_password.passwordstage
+    state: present
+    id: tak-ldap-password-app-password
   - attrs:
       backends:
       - authentik.core.auth.InbuiltBackend
@@ -56,13 +78,13 @@ entries:
       configure_flow: null
       failed_attempts_before_cancel: 5
     identifiers:
-      name: ldap-authentication-password
+      name: tak-ldap-password-exempt
     model: authentik_stages_password.passwordstage
     state: present
-    id: ldap-authentication-password
+    id: tak-ldap-password-exempt
   - attrs:
       case_insensitive_matching: true
-      password_stage: !KeyOf ldap-authentication-password
+      password_stage: null
       pretend_user_exists: true
       show_matched_user: true
       user_fields:
@@ -82,6 +104,21 @@ entries:
     model: authentik_stages_user_login.userloginstage
     state: present
     id: ldap-authentication-login
+  - model: authentik_policies_expression.expressionpolicy
+    id: tak-ldap-is-exempt
+    identifiers:
+      name: tak-ldap-is-exempt
+    attrs:
+      execution_logging: false
+      expression: |
+        user = request.context.get('pending_user')
+        # For a name that does not exist the identification stage puts in a user that is not saved (pk is None).
+        # Asking such a user for its groups raises, which Authentik records as a policy_exception event.
+        if user is None or user.pk is None:
+            return False
+        if user.type in ('service_account', 'internal_service_account'):
+            return True
+        return user.groups.filter(name='tak-break-glass').exists()
   - attrs:
       evaluate_on_plan: true
       invalid_response_action: retry
@@ -90,19 +127,63 @@ entries:
     identifiers:
       order: 10
       stage: !KeyOf ldap-identification-stage
-      target: !KeyOf ldap-authentication-flow
+      target: !KeyOf tak-ldap-authentication-flow
     model: authentik_flows.flowstagebinding
     state: present
     id: ldap-identification-stage-flow-binding
+  - attrs:
+      evaluate_on_plan: false
+      invalid_response_action: retry
+      policy_engine_mode: all
+      re_evaluate_policies: true
+    identifiers:
+      order: 20
+      stage: !KeyOf tak-ldap-password-exempt
+      target: !KeyOf tak-ldap-authentication-flow
+    model: authentik_flows.flowstagebinding
+    state: present
+    id: tak-ldap-password-exempt-binding
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf tak-ldap-password-exempt-binding
+      order: 0
+      policy: !KeyOf tak-ldap-is-exempt
+    attrs:
+      enabled: true
+      failure_result: false
+      negate: false
+      timeout: 30
+  - attrs:
+      evaluate_on_plan: false
+      invalid_response_action: retry
+      policy_engine_mode: all
+      re_evaluate_policies: true
+    identifiers:
+      order: 21
+      stage: !KeyOf tak-ldap-password-app-password
+      target: !KeyOf tak-ldap-authentication-flow
+    model: authentik_flows.flowstagebinding
+    state: present
+    id: tak-ldap-password-app-password-binding
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf tak-ldap-password-app-password-binding
+      order: 0
+      policy: !KeyOf tak-ldap-is-exempt
+    attrs:
+      enabled: true
+      failure_result: false
+      negate: true
+      timeout: 30
   - attrs:
       evaluate_on_plan: true
       invalid_response_action: retry
       policy_engine_mode: any
       re_evaluate_policies: true
     identifiers:
-      order: 20
+      order: 30
       stage: !KeyOf ldap-authentication-login
-      target: !KeyOf ldap-authentication-flow
+      target: !KeyOf tak-ldap-authentication-flow
     model: authentik_flows.flowstagebinding
     state: present
     id: ldap-authentication-login-binding
@@ -112,7 +193,7 @@ entries:
     identifiers:
       name: LDAP
     attrs:
-      authorization_flow: !KeyOf ldap-authentication-flow
+      authorization_flow: !KeyOf tak-ldap-authentication-flow
       base_dn: !Context basedn
       bind_mode: cached
       gid_start_number: 4000
@@ -144,4 +225,15 @@ entries:
       providers:
       - !KeyOf provider
       type: ldap
- 
+   # The flow and the password stage that earlier versions created. They go last, after the provider above has been
+  # pointed at the new flow: a provider is deleted with the flow it uses, so the old flow must never be removed
+  # while the provider still refers to it (this is why it is not in tak-cleanup.yaml, whose order against this
+  # file is not fixed). Deleting the flow deletes its bindings. On a new instance both entries do nothing.
+  - model: authentik_flows.flow
+    state: absent
+    identifiers:
+      slug: ldap-authentication-flow
+  - model: authentik_stages_password.passwordstage
+    state: absent
+    identifiers:
+      name: ldap-authentication-password

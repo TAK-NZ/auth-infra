@@ -190,6 +190,12 @@ npm run deploy:dev -- --context stackName=Demo --context r53ZoneName=demo.tak.nz
 
 ---
 
+## **🔁 After Deploying a Change to the LDAP Flow**
+
+The LDAP outpost reads the slug of its login flow once. After a deploy that renames the flow (the change to
+`tak-ldap-authentication-flow`), force a new deployment of the LDAP service once `tak-ldap-setup.yaml` has been
+applied, or new LDAP binds fail with a 404. See [BLUEPRINTS.md](BLUEPRINTS.md), "LDAP passwords".
+
 ## **🛠️ Troubleshooting**
 
 ### **Common Issues**

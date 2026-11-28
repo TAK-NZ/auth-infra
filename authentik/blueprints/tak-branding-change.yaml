@@ -70,6 +70,13 @@ entries:
       li.pf-c-tabs__item:has(> #page-sources-tab) {
           display: none !important;
       }
+      /* User settings > Credentials: hide the "Tokens and App passwords" card. A person gets an app password for a
+         device from TAKTeamManager, which makes a short-lived one for the device it enrols, and a token made here
+         cannot last longer than 30 minutes anyway. This only hides the card: the API is unchanged. The card has no
+         id, so it is found through the list element it contains (ak-user-token-list) in its stack item. */
+      .pf-l-stack__item:has(ak-user-token-list) {
+          display: none !important;
+      }
       /* User settings > User details: nothing can be saved, so hide the Save button. The user settings use their
          own stage element, ak-user-stage-prompt, so the login and recovery flows are not affected. */
       :host(ak-user-stage-prompt) .pf-c-form__group.pf-m-action {

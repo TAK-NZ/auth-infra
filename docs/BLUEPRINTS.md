@@ -19,7 +19,7 @@ A change to either file therefore reaches the instance only when Authentik's hou
 
 | File | Blueprint name | What it manages |
 |---|---|---|
-| `tak-ldap-setup.yaml` | TAK - LDAP Setup | LDAP service account, LDAP flow, provider, application and outpost |
+| `tak-ldap-setup.yaml` | TAK - LDAP Setup | LDAP service account, LDAP flow (`tak-ldap-authentication-flow`), provider, application and outpost |
 | `tak-cloudtak-setup.yaml` | TAK - CloudTAK Service Account Setup | Scoped service account for CloudTAK |
 | `tak-teammanager-setup.yaml` | TAK - TAKTeamManager Service Account Setup | Scoped service account for Team Manager |
 | `tak-flows.yaml` | TAK - Flows and sources | Login, passkey login, password change, user settings, enrollment and recovery flows, with their stages, prompts and policies, the MFA rules, the password policy and the IP lock on the login and recovery flows. The name predates the removal of the social login sources and stays, because other blueprints refer to it |
@@ -201,6 +201,37 @@ the page lists one "Change password" entry. The flow asks for the current passwo
 password stage, so wrong guesses lower the IP reputation and the flow ends after 3. An account without a
 password yet skips it. The flow works only when opened from the user settings page: the password stage needs
 the user that page puts into the flow.
+### LDAP passwords
+`tak-ldap-setup.yaml` makes the LDAP flow `tak-ldap-authentication-flow`. A person (an `internal` user) binds
+over LDAP with an app password only: their standing password is refused, because no passkey or second factor
+can be asked for over LDAP and a phished or reused password would otherwise be enough. Exempt are the service
+accounts (`service_account` and `internal_service_account`, which includes `ldapservice`, the ETL accounts and
+device accounts) and the members of `tak-break-glass`.
+Authentik allows one password stage per identification stage, so the identification stage has none and two
+password stages are bound after it. The policy `tak-ldap-is-exempt` decides which one applies: `tak-ldap-password-exempt`
+(order 20, policy not negated) takes a password or a token, `tak-ldap-password-app-password` (order 21, policy
+negated) takes a token only. A user the policy does not know, including the made-up user for a name that does not
+exist, meets the strict stage. An error in the policy exempts nobody.
+The earlier flow `ldap-authentication-flow` and its password stage are deleted at the end of the file, after the
+provider has been pointed at the new flow. They are not in `tak-cleanup.yaml` because deleting a flow also
+deletes the provider that uses it, and the order of the two files is not fixed.
+**Restart the LDAP service after the deploy that brings this change.** The outpost reads the slug of its login
+flow once and keeps it: it logs "Update providers" when the provider changes but goes on asking for the old
+flow. Authentik answers 404 for the deleted `ldap-authentication-flow`, so until the outpost restarts every new
+LDAP bind fails (TAK Server, ETL accounts and people alike; logins that the outpost has cached keep working).
+On Test the deploy did not restart the service (the image is a CDK asset that does not change with
+`buildRevision`), and with pre-built images the new outpost may start before the blueprint has repointed the
+provider. So do not rely on the deploy: once `tak-ldap-setup.yaml` has been applied (the provider shows
+`tak-ldap-authentication-flow` in the Authentik admin interface), force a new deployment of the LDAP service:
+```
+aws ecs update-service --cluster <base-infra cluster> --service <LDAP service of this stack> --force-new-deployment
+```
+The restart also clears the bind results the outpost caches for the login session (one hour), so a
+standing-password bind that worked before the deploy stops working then, not an hour later. A later change of the
+LDAP flow's slug needs the same restart.
+The brand CSS also hides the "Tokens and App passwords" card on the Credentials page of the user settings. This
+is cosmetic: the API is unchanged, and a token made through it cannot last longer than 30 minutes. App passwords
+for devices come from TAKTeamManager.
 ### Removed objects
 
 The Google and Apple login sources, their flows (`tak-source-authentication`,
