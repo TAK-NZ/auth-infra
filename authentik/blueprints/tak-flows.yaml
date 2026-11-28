@@ -419,9 +419,13 @@ entries:
   attrs:
     geoip_binding: no_binding
     network_binding: no_binding
-    remember_device: days=30
+    # No known-device cookie: no rule here reads it, and it would stay on a lost phone for 30 days.
+    remember_device: seconds=0
     remember_me_offset: seconds=0
-    session_duration: seconds=0
+    # An explicit end time, 16 hours after the login (it is not renewed by use). With seconds=0 the session
+    # lasts until the browser is closed, which on a phone is for ever. 16 hours covers a long day of an
+    # operation and ends overnight; CloudTAK and TAKTeamManager keep their own sessions.
+    session_duration: hours=16
     terminate_other_sessions: false
 - model: authentik_flows.flowstagebinding
   identifiers:
