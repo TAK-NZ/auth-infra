@@ -51,8 +51,10 @@ jobs:
           BRANDING=$(jq -r '.context."prod".authentik.branding' cdk.json)
           REVISION=$(jq -r '.context."prod".authentik.buildRevision' cdk.json)
           
-          AUTHENTIK_TAG="authentik-${VERSION}-${BRANDING}-r${REVISION}"
-          LDAP_TAG="ldap-${VERSION}-r${REVISION}"
+          ARCH_OUT=$(./scripts/github/resolve-arch.sh prod)
+          ARCH_SUFFIX=$(echo "$ARCH_OUT" | sed -n 's/^suffix=//p')
+          AUTHENTIK_TAG="authentik-${VERSION}-${BRANDING}-r${REVISION}${ARCH_SUFFIX}"
+          LDAP_TAG="ldap-${VERSION}-r${REVISION}${ARCH_SUFFIX}"
           
           echo "authentik-tag=$AUTHENTIK_TAG" >> $GITHUB_OUTPUT
           echo "ldap-tag=$LDAP_TAG" >> $GITHUB_OUTPUT

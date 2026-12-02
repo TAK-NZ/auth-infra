@@ -70,22 +70,31 @@ jobs:
           BRANDING=$(jq -r '.context."prod".authentik.branding' cdk.json)
           REVISION=$(jq -r '.context."prod".authentik.buildRevision' cdk.json)
           
+          # CPU architecture from cdk.json (ecs.cpuArchitecture, default ARM64). The tag carries an
+          # -arm64 suffix for ARM64 so it never matches an older x86 image that already exists.
+          # Both architectures build on this runner: the Dockerfiles cross-compile and have no
+          # RUN step on the target architecture.
+          ARCH_OUT=$(./scripts/github/resolve-arch.sh prod)
+          ARCH_SUFFIX=$(echo "$ARCH_OUT" | sed -n 's/^suffix=//p')
+          PLATFORM=$(echo "$ARCH_OUT" | sed -n 's/^platform=//p')
           if [[ "${{ github.event.inputs.force_rebuild }}" == "true" ]]; then
             TIMESTAMP=$(date +%Y%m%d-%H%M%S)
-            AUTHENTIK_TAG="authentik-${VERSION}-${BRANDING}-r${REVISION}-${TIMESTAMP}"
-            LDAP_TAG="ldap-${VERSION}-r${REVISION}-${TIMESTAMP}"
+            AUTHENTIK_TAG="authentik-${VERSION}-${BRANDING}-r${REVISION}${ARCH_SUFFIX}-${TIMESTAMP}"
+            LDAP_TAG="ldap-${VERSION}-r${REVISION}${ARCH_SUFFIX}-${TIMESTAMP}"
           else
-            AUTHENTIK_TAG="authentik-${VERSION}-${BRANDING}-r${REVISION}"
-            LDAP_TAG="ldap-${VERSION}-r${REVISION}"
+            AUTHENTIK_TAG="authentik-${VERSION}-${BRANDING}-r${REVISION}${ARCH_SUFFIX}"
+            LDAP_TAG="ldap-${VERSION}-r${REVISION}${ARCH_SUFFIX}"
           fi
           
           echo "ecr-repo-uri=$ECR_REPO_URI" >> $GITHUB_OUTPUT
           echo "authentik-tag=$AUTHENTIK_TAG" >> $GITHUB_OUTPUT
           echo "ldap-tag=$LDAP_TAG" >> $GITHUB_OUTPUT
+          echo "platform=$PLATFORM" >> $GITHUB_OUTPUT
           echo "Using ECR repository: $ECR_REPO_URI"
           echo "Building images with tags:"
           echo "  Authentik: $AUTHENTIK_TAG"
           echo "  LDAP: $LDAP_TAG"
+          echo "Platform: $PLATFORM"
       
       - name: Login to Amazon ECR
         run: |
@@ -104,6 +113,7 @@ jobs:
             BRANDING=$(jq -r '.context."prod".authentik.branding' cdk.json)
             
             docker build \
+              --platform ${{ steps.tags.outputs.platform }} \
               -f docker/authentik-server/Dockerfile.${BRANDING} \
               --build-arg AUTHENTIK_VERSION=${VERSION} \
               -t ${{ steps.tags.outputs.ecr-repo-uri }}:${{ steps.tags.outputs.authentik-tag }} \
@@ -123,6 +133,7 @@ jobs:
             VERSION=$(jq -r '.context."prod".authentik.authentikVersion' cdk.json)
             
             docker build \
+              --platform ${{ steps.tags.outputs.platform }} \
               -f docker/authentik-ldap/Dockerfile \
               --build-arg AUTHENTIK_VERSION=${VERSION} \
               -t ${{ steps.tags.outputs.ecr-repo-uri }}:${{ steps.tags.outputs.ldap-tag }} \

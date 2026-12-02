@@ -19,6 +19,7 @@ import {
 } from 'aws-cdk-lib';
 
 import type { ContextEnvironmentConfig } from '../stack-config';
+import { resolveCpuArchitecture, toRuntimePlatform, toAssetPlatform } from '../utils/cpu-architecture';
 import type { 
   InfrastructureConfig, 
   StorageConfig, 
@@ -223,6 +224,7 @@ export class Ldap extends Construct {
       family: 'TAK-Demo-AuthInfra-LDAPService',
       cpu: props.contextConfig.ecs.ldap.taskCpu,
       memoryLimitMiB: props.contextConfig.ecs.ldap.taskMemory,
+      runtimePlatform: toRuntimePlatform(resolveCpuArchitecture(props.contextConfig.ecs.cpuArchitecture)),
       executionRole,
       taskRole
     });
@@ -239,6 +241,7 @@ export class Ldap extends Construct {
       // Fall back to building Docker image asset
       const dockerImageAsset = new ecrAssets.DockerImageAsset(this, 'LdapDockerAsset', {
         directory: './docker/authentik-ldap',
+        platform: toAssetPlatform(resolveCpuArchitecture(props.contextConfig.ecs.cpuArchitecture)),
         buildArgs: {
           AUTHENTIK_VERSION: props.contextConfig.authentik.authentikVersion
         }
