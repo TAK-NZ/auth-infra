@@ -221,6 +221,14 @@ Error: Docker build failed
 ```
 **Solution:** Ensure Docker is running and Dockerfiles exist in docker/ directory.
 
+#### **Authentik is unreachable from inside AWS (ap-southeast-6)**
+```
+connect ETIMEDOUT 3.103.x.x:443            (deploy Lambda)
+Failed to fetch outpost configuration ... dial tcp [2406:da12:...]:443: connect: connection timed out   (LDAP outpost)
+```
+**Cause:** In ap-southeast-6 the answer that AWS's own resolver (the VPC resolver and Lambda) gives for an alias record to an Application Load Balancer stays at the addresses the load balancer had when the record was created. The load balancer replaces its nodes every few days; the public name servers and the load balancer's own DNS name follow, the alias answer inside AWS does not. When the last original node is gone, every client inside AWS that uses the Authentik name times out, while a browser outside AWS works. The LDAP service then restarts about every 10 minutes (its health check fails) and any deploy that runs a Lambda against Authentik fails. Seen on Dev (AKL) from 1 Dec, with the load balancer's original nodes from 21 Nov; Test (us-west-2) and Demo (ap-southeast-2) follow their load balancers.
+**Check:** compare the answer inside AWS with the load balancer's own name, from a container in the VPC (ECS Exec): `getent ahostsv4 <authentik name>` against `getent ahostsv4 <load balancer DNS name>`. They must be the same two addresses.
+**Fix:** the Authentik name is a CNAME to the load balancer's DNS name (`authentik.dnsRecord`, `cname` by default in ap-southeast-6), so the resolver looks up the load balancer itself. A stack that already has the A and AAAA alias records cannot switch in place: CloudFormation creates the CNAME before it removes the aliases, and a CNAME cannot exist next to them. Remove the two alias records of the Authentik name from the hosted zone first (Route 53 console or `change-resource-record-sets`; the name is unreachable until the deploy has created the CNAME, which the deploy does before it runs any Lambda), then deploy. If a CNAME was made by hand to stop the outage, remove it before the deploy for the same reason. Afterwards check that the names agree again.
 #### **Cannot Update Export LdapBaseDn**
 ```
 Cannot update export TAK-Demo-AuthInfra-LdapBaseDn as it is in use by TAK-Demo-TakInfra

@@ -64,6 +64,7 @@ export function applyContextOverrides(
       adminUserEmail: app.node.tryGetContext('adminUserEmail') ?? baseConfig.authentik.adminUserEmail,
       ldapHostname: app.node.tryGetContext('ldapHostname') ?? baseConfig.authentik.ldapHostname,
       ldapBaseDn: app.node.tryGetContext('ldapBaseDn') ?? baseConfig.authentik.ldapBaseDn,
+      dnsRecord: app.node.tryGetContext('authentikDnsRecord') ?? baseConfig.authentik.dnsRecord,
       useS3AuthentikConfigFile: contextBoolean(app, 'useS3AuthentikConfigFile', baseConfig.authentik.useS3AuthentikConfigFile),
       enablePostgresReadReplicas: contextBoolean(app, 'enablePostgresReadReplicas', baseConfig.authentik.enablePostgresReadReplicas),
       branding: app.node.tryGetContext('branding') ?? baseConfig.authentik.branding,

@@ -48,6 +48,14 @@ export interface ContextEnvironmentConfig {
     ldapHostname: string;
     ldapBaseDn?: string;
     /**
+     * DNS record type of the Authentik name: `alias` (A and AAAA alias records) or `cname`. Default: `cname` in
+     * ap-southeast-6, where the answers of an alias to the Application Load Balancer that AWS's own resolver gives
+     * to the clients inside AWS (the LDAP outpost, the deploy Lambdas) do not follow the load balancer's nodes, and
+     * `alias` elsewhere. Changing it on a stack that has the other type needs the old records removed first
+     * (docs/DEPLOYMENT_GUIDE.md, "Authentik is unreachable from inside AWS").
+     */
+    dnsRecord?: 'alias' | 'cname';
+    /**
      * Hostname of TAK Team Manager inside the hosted zone. Defaults to `team`. Used for the
      * request-access redirect in the TAK enrollment flow (TAK_TEAM_MANAGER_URL for blueprints).
      */

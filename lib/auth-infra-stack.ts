@@ -21,7 +21,7 @@ import { AuthentikWorker } from './constructs/authentik-worker';
 import { Ldap } from './constructs/ldap';
 import { LdapTokenRetriever } from './constructs/ldap-token-retriever';
 import { Route53 } from './constructs/route53-ldap';
-import { Route53Authentik } from './constructs/route53-authentik';
+import { Route53Authentik, authentikRecordType } from './constructs/route53-authentik';
 
 // Configuration imports
 import type {
@@ -421,7 +421,8 @@ export class AuthInfraStack extends cdk.Stack {
       environment: props.environment,
       contextConfig: envConfig,
       network: authentikNetworkConfig,
-      authentikLoadBalancer: authentikELB.loadBalancer
+      authentikLoadBalancer: authentikELB.loadBalancer,
+      recordType: authentikRecordType(envConfig.authentik.dnsRecord, cdk.Stack.of(this).region)
     });
 
     // =================
@@ -491,8 +492,7 @@ export class AuthInfraStack extends cdk.Stack {
     // Add dependency for LDAP token retriever to wait for Authentik DNS records
     // Use the DNS records as the dependency point rather than the services
     // This helps break circular dependencies while maintaining the correct execution order
-    ldapTokenRetriever.customResource.node.addDependency(route53Authentik.authentikARecord);
-    ldapTokenRetriever.customResource.node.addDependency(route53Authentik.authentikAAAARecord);
+    route53Authentik.records.forEach(record => ldapTokenRetriever.customResource.node.addDependency(record));
     // The custom resource also applies the TAK blueprints, and Authentik queues that to whichever worker takes it.
     // Wait for the rolling deployment of the server and the worker to finish, so that the old tasks, which do not
     // have the new blueprint files, are gone.
