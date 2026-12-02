@@ -98,6 +98,11 @@ export interface LdapProps {
 // service ignores load balancer health for 30 minutes, which must stay longer than that.
 export const LDAP_BOOT_GRACE_MINUTES = 15;
 export const LDAP_HEALTH_CHECK_GRACE_MINUTES = 30;
+// How many pages of users and of groups the outpost fetches at a time when it syncs the directory
+// (AUTHENTIK_LDAP__SYNC_CONCURRENCY, docker/authentik-ldap/patches). 1 is the upstream behaviour, one page
+// after another. On a local Authentik with 10,000 users the sync took 162 s with 1, 77 s with 4 and 42 s with 8,
+// while a web request made during the sync slowed from about 45 ms to about 90 to 125 ms at the median.
+export const LDAP_SYNC_CONCURRENCY = 4;
 
 /**
  * CDK construct for the LDAP outpost service
@@ -253,7 +258,9 @@ export class Ldap extends Construct {
         AUTHENTIK_INSECURE: 'false',
         LDAP_PROBE_BASE_DN: props.ldapBaseDn,
         // How long the probe accepts a refused connection before its first successful bind
-        LDAP_PROBE_BOOT_GRACE: `${LDAP_BOOT_GRACE_MINUTES}m`
+        LDAP_PROBE_BOOT_GRACE: `${LDAP_BOOT_GRACE_MINUTES}m`,
+        // Read by the patched outpost (docker/authentik-ldap/patches/0002)
+        AUTHENTIK_LDAP__SYNC_CONCURRENCY: String(LDAP_SYNC_CONCURRENCY)
       },
       secrets: {
         AUTHENTIK_TOKEN: ecs.Secret.fromSecretsManager(props.ldapToken),

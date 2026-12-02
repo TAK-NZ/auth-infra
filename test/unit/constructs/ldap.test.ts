@@ -7,7 +7,7 @@ import * as ecs from 'aws-cdk-lib/aws-ecs';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import { Template } from 'aws-cdk-lib/assertions';
-import { Ldap, LDAP_BOOT_GRACE_MINUTES, LDAP_HEALTH_CHECK_GRACE_MINUTES } from '../../../lib/constructs/ldap';
+import { Ldap, LDAP_BOOT_GRACE_MINUTES, LDAP_HEALTH_CHECK_GRACE_MINUTES, LDAP_SYNC_CONCURRENCY } from '../../../lib/constructs/ldap';
 import type { ContextEnvironmentConfig } from '../../../lib/stack-config';
 
 const TEST_CONFIG: ContextEnvironmentConfig = {
@@ -232,6 +232,11 @@ describe('LDAP Construct', () => {
       const container = ldapContainer(createLdap());
       const env = Object.fromEntries(container.Environment.map((e: any) => [e.Name, e.Value]));
       expect(env.LDAP_PROBE_BOOT_GRACE).toBe('15m');
+    });
+    test('the outpost fetches 4 pages of the directory at a time while it syncs', () => {
+      const env = Object.fromEntries(ldapContainer(createLdap()).Environment.map((e: any) => [e.Name, e.Value]));
+      expect(LDAP_SYNC_CONCURRENCY).toBe(4);
+      expect(env.AUTHENTIK_LDAP__SYNC_CONCURRENCY).toBe('4');
     });
     test('the service ignores load balancer health for longer than the probe tolerates', () => {
       expect(LDAP_HEALTH_CHECK_GRACE_MINUTES).toBeGreaterThan(LDAP_BOOT_GRACE_MINUTES);
