@@ -7,7 +7,7 @@ import * as ecs from 'aws-cdk-lib/aws-ecs';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import { Template } from 'aws-cdk-lib/assertions';
-import { Ldap } from '../../../lib/constructs/ldap';
+import { Ldap, LDAP_BOOT_GRACE_MINUTES, LDAP_HEALTH_CHECK_GRACE_MINUTES } from '../../../lib/constructs/ldap';
 import type { ContextEnvironmentConfig } from '../../../lib/stack-config';
 
 const TEST_CONFIG: ContextEnvironmentConfig = {
@@ -228,6 +228,42 @@ describe('LDAP Construct', () => {
       expect(hc.Retries).toBe(5);
     });
 
+    test('the probe tolerates a refused connection for 15 minutes before its first successful bind', () => {
+      const container = ldapContainer(createLdap());
+      const env = Object.fromEntries(container.Environment.map((e: any) => [e.Name, e.Value]));
+      expect(env.LDAP_PROBE_BOOT_GRACE).toBe('15m');
+    });
+    test('the service ignores load balancer health for longer than the probe tolerates', () => {
+      expect(LDAP_HEALTH_CHECK_GRACE_MINUTES).toBeGreaterThan(LDAP_BOOT_GRACE_MINUTES);
+      createLdap();
+      const services = Object.values(Template.fromStack(stack).findResources('AWS::ECS::Service')) as any[];
+      expect(services).toHaveLength(1);
+      expect(services[0].Properties.HealthCheckGracePeriodSeconds).toBe(LDAP_HEALTH_CHECK_GRACE_MINUTES * 60);
+    });
+    test.each([
+      [1, 200],
+      [2, 150],
+      [3, 150]
+    ])('with desiredCount %i the rollout may run up to %i%% of the tasks', (desiredCount, maximumPercent) => {
+      const nlbSecurityGroup = new ec2.SecurityGroup(stack, 'RolloutNlbSecurityGroup', { vpc });
+      new Ldap(stack, 'RolloutLDAP', {
+        environment: 'dev-test',
+        contextConfig: { ...TEST_CONFIG, ecs: { ...TEST_CONFIG.ecs, desiredCount } },
+        infrastructure: { vpc, ecsSecurityGroup: securityGroup, ecsCluster: cluster, kmsKey },
+        storage: { s3: { configBucket: {} as any }, efs: { fileSystemId: 'fs-123', mediaAccessPointId: 'fsap-123', customTemplatesAccessPointId: 'fsap-456' } },
+        deployment: { enableExecute: false, useConfigFile: false },
+        network: { sslCertificateArn: 'arn:aws:acm:us-west-2:123456789012:certificate/test-cert', hostedZoneId: 'Z123456789', hostedZoneName: 'test.com' },
+        application: { authentikHost: 'https://auth.test.com' } as any,
+        ldapToken: mockSecrets.adminPassword,
+        ldapServiceUser: mockSecrets.ldapServiceUser,
+        ldapBaseDn: 'dc=ldap,dc=tak',
+        nlbSecurityGroup
+      });
+      const services = Object.values(Template.fromStack(stack).findResources('AWS::ECS::Service')) as any[];
+      // Every new task syncs the whole directory from Authentik, so with two or more tasks they are replaced
+      // one at a time; with one task 150% would leave no room for the replacement
+      expect(services[0].Properties.DeploymentConfiguration.MaximumPercent).toBe(maximumPercent);
+    });
     test('gives the probe the service account and base DN', () => {
       const container = ldapContainer(createLdap());
       const secretNames = container.Secrets.map((x: any) => x.Name);
