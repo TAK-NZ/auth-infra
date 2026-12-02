@@ -46,6 +46,7 @@ The TAK Authentication Infrastructure provides centralized authentication and au
 - **Protocol**: LDAP over TLS on port 636
 - **Authentication**: Connects back to Authentik for user validation
 - **Access**: Accessed directly by TAK Server via Network Load Balancer
+- **Start-up**: in cached mode the outpost syncs the whole directory before it opens its listener (about 5 minutes at 10,000 users, estimated). The container health check is a bind as the TAK service account (`docker/authentik-ldap/bindprobe`). Until its first successful bind it accepts a refused connection (nothing is listening yet) for 15 minutes (`LDAP_PROBE_BOOT_GRACE`, counted from its first run), because ECS caps a container start period at 300 s. A refused credential or a failed bind is never tolerated, and after the first successful bind the probe is strict. The service ignores load balancer health for 30 minutes, and the network load balancer keeps traffic away from a task until it listens. With two or more tasks the service replaces them one at a time (maximum 150%), so that they do not all sync from Authentik at once.
 
 #### 3. TAK Server Integration
 - **Location**: External to this authentication infrastructure

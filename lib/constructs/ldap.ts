@@ -93,6 +93,12 @@ export interface LdapProps {
   containerImageUri?: string;
 }
 
+// Start-up of the LDAP outpost in cached mode (see the comments on the health check and the service).
+// The probe tolerates a refused connection for 15 minutes before its first successful bind; the
+// service ignores load balancer health for 30 minutes, which must stay longer than that.
+export const LDAP_BOOT_GRACE_MINUTES = 15;
+export const LDAP_HEALTH_CHECK_GRACE_MINUTES = 30;
+
 /**
  * CDK construct for the LDAP outpost service
  */
@@ -245,7 +251,9 @@ export class Ldap extends Construct {
       environment: {
         AUTHENTIK_HOST: props.application.authentikHost || '',
         AUTHENTIK_INSECURE: 'false',
-        LDAP_PROBE_BASE_DN: props.ldapBaseDn
+        LDAP_PROBE_BASE_DN: props.ldapBaseDn,
+        // How long the probe accepts a refused connection before its first successful bind
+        LDAP_PROBE_BOOT_GRACE: `${LDAP_BOOT_GRACE_MINUTES}m`
       },
       secrets: {
         AUTHENTIK_TOKEN: ecs.Secret.fromSecretsManager(props.ldapToken),
@@ -266,8 +274,11 @@ export class Ldap extends Construct {
         // Five failures in a row (about 3 minutes) so a brief Authentik blip does not
         // restart the outpost.
         retries: 5,
-        // Cached mode syncs the whole directory before the outpost listens (see the grace
-        // period on the service). 300 s is the ECS maximum.
+        // Cached mode syncs the whole directory before the outpost listens, which takes
+        // minutes for a large directory (about 5 minutes at 10,000 users). 300 s is the ECS
+        // maximum start period, so the probe itself accepts a refused connection until its
+        // first successful bind, for LDAP_BOOT_GRACE_MINUTES (docker/authentik-ldap/bindprobe).
+        // After that first bind it is strict, as it is for a stale refusal.
         startPeriod: Duration.seconds(300)
       },
       essential: true
@@ -297,15 +308,21 @@ export class Ldap extends Construct {
       assignPublicIp: false,
       // Configure deployment to maintain availability
       minHealthyPercent: isHighAvailability ? 100 : 50,
-      maxHealthyPercent: 200,
+      // With two or more tasks, replace them one at a time (150% leaves room for one extra
+      // task): every new task syncs the whole directory from the Authentik server, and
+      // starting all of them together doubles that load. With one task the limit stays at
+      // 200%, because 150% of one task leaves no room for the replacement.
+      maxHealthyPercent: props.contextConfig.ecs.desiredCount >= 2 ? 150 : 200,
       circuitBreaker: { rollback: true },
       // The LDAP provider runs in "cached" search/bind mode, which requires the
       // outpost to fully sync every user and group from Authentik into memory
       // before it starts listening on 3389/6636. With a large directory this can
       // take several minutes. Without a grace period, the NLB target health
       // checks fail immediately (nothing is listening yet), and ECS kills the
-      // task before the cache finishes building, causing continuous churn.
-      healthCheckGracePeriod: Duration.minutes(10)
+      // task before the cache finishes building, causing continuous churn. 30 minutes
+      // is room for a directory several times the size of 10,000 users; the NLB keeps
+      // traffic away from the task until it listens.
+      healthCheckGracePeriod: Duration.minutes(LDAP_HEALTH_CHECK_GRACE_MINUTES)
     });
 
     // Create target groups for LDAP and LDAPS
