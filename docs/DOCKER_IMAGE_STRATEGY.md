@@ -22,6 +22,19 @@ This provides the best of both worlds:
 | `authentikImageTag` | Tag for Authentik server/worker image | `authentik-2024.8.3-tak-r1` |
 | `ldapImageTag` | Tag for LDAP outpost image | `ldap-2024.8.3-tak-r1` |
 
+### CPU Architecture
+
+The tasks run on Graviton (ARM64) by default. Set `ecs.cpuArchitecture` in cdk.json, or pass `--context cpuArchitecture=X86_64`, to run on x86 instead.
+
+| Architecture | Image tag | `docker build --platform` |
+|--------------|-----------|---------------------------|
+| `ARM64` (default) | `authentik-<version>-<branding>-r<rev>-arm64`, `ldap-<version>-r<rev>-arm64` | `linux/arm64` |
+| `X86_64` | `authentik-<version>-<branding>-r<rev>`, `ldap-<version>-r<rev>` | `linux/amd64` |
+
+The build workflows skip a tag that already exists in ECR, so each architecture needs its own tag; an arm64 task given an x86 image fails with `exec format error`. The workflows read the architecture with `scripts/github/resolve-arch.sh`.
+
+Either image builds on any host with `--platform`, without QEMU. The LDAP `Dockerfile` cross-compiles the outpost (Go stages on the build platform, aarch64 C cross-compiler for the cgo FIPS build) and the server `Dockerfile` only copies files onto the upstream image. When you build and push by hand, pass `--platform linux/arm64` and use the suffixed tag.
+
 ### Default Behavior
 
 - **CI/CD environments**: Uses pre-built images when available
@@ -166,5 +179,5 @@ npm run cdk context
 Potential improvements:
 - **Automatic image discovery** from ECR latest tags
 - **Image vulnerability scanning** integration
-- **Multi-architecture support** (ARM64/AMD64)
+- **Multi-architecture manifests** (one tag serving both ARM64 and AMD64)
 - **Image caching strategies** for faster local builds

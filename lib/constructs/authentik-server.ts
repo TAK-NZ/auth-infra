@@ -20,6 +20,7 @@ import {
   RemovalPolicy
 } from 'aws-cdk-lib';
 import type { ContextEnvironmentConfig } from '../stack-config';
+import { resolveCpuArchitecture, toRuntimePlatform, toAssetPlatform } from '../utils/cpu-architecture';
 import type { 
   InfrastructureConfig,
   SecretsConfig, 
@@ -192,6 +193,7 @@ export class AuthentikServer extends Construct {
       family: 'TAK-Demo-AuthInfra-AuthentikServer',
       cpu: props.contextConfig.ecs.server.taskCpu,
       memoryLimitMiB: props.contextConfig.ecs.server.taskMemory,
+      runtimePlatform: toRuntimePlatform(resolveCpuArchitecture(props.contextConfig.ecs.cpuArchitecture)),
       executionRole,
       taskRole
     });
@@ -236,6 +238,7 @@ export class AuthentikServer extends Construct {
         return new ecrAssets.DockerImageAsset(this, 'ServerDockerAsset', {
           directory: '.',
           file: `docker/authentik-server/${dockerfileName}`,
+          platform: toAssetPlatform(resolveCpuArchitecture(props.contextConfig.ecs.cpuArchitecture)),
           buildArgs: {
             AUTHENTIK_VERSION: props.contextConfig.authentik.authentikVersion
           },

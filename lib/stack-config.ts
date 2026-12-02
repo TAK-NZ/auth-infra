@@ -41,6 +41,12 @@ export interface ContextEnvironmentConfig {
     desiredCount: number;
     enableDetailedLogging: boolean;
     enableEcsExec?: boolean;
+    /**
+     * CPU architecture of the Fargate tasks and the images they run. Defaults to `ARM64`
+     * (Graviton, about 20% cheaper). Set `X86_64` to roll back; the pre-built image tags then
+     * lose their `-arm64` suffix and the build workflows build x86 images.
+     */
+    cpuArchitecture?: 'ARM64' | 'X86_64';
   };
   authentik: {
     hostname: string;

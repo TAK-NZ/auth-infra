@@ -5,6 +5,7 @@
 
 import * as cdk from 'aws-cdk-lib';
 import { ContextEnvironmentConfig } from '../stack-config';
+import { resolveCpuArchitecture } from './cpu-architecture';
 
 /**
  * Convert string context parameter to boolean
@@ -57,6 +58,7 @@ export function applyContextOverrides(
       desiredCount: Number(app.node.tryGetContext('desiredCount')) || baseConfig.ecs.desiredCount,
       enableDetailedLogging: contextBoolean(app, 'enableDetailedLogging', baseConfig.ecs.enableDetailedLogging),
       enableEcsExec: contextBoolean(app, 'enableEcsExec', baseConfig.ecs.enableEcsExec),
+      cpuArchitecture: resolveCpuArchitecture(app.node.tryGetContext('cpuArchitecture') ?? baseConfig.ecs.cpuArchitecture),
     },
     authentik: {
       ...baseConfig.authentik,

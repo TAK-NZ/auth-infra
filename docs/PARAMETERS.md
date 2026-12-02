@@ -182,6 +182,7 @@ Use CDK's built-in `--context` flag with **flat parameter names** to override an
 | `desiredCount` | Desired number of running tasks | `1` | `2` |
 | `enableDetailedLogging` | Enable detailed application logging | `true` | `false` |
 | `enableEcsExec` | Enable ECS exec for debugging | `true` | `false` |
+| `cpuArchitecture` | CPU architecture of the Fargate tasks and images (`ARM64` is Graviton). Optional, defaults to `ARM64` | `ARM64` | `ARM64` |
 
 ### **Authentik Configuration**
 | Parameter | Description | dev-test | prod |
@@ -423,6 +424,7 @@ npm run deploy:dev -- --context tak-region="us-east-1"
 | `desiredCount` | number | Desired number of running tasks | `1-10` |
 | `enableDetailedLogging` | boolean | Enable detailed application logging | `true`, `false` |
 | `enableEcsExec` | boolean | Enable ECS exec for debugging | `true`, `false` |
+| `cpuArchitecture` | string | CPU architecture of the Fargate tasks and the images they run. Optional, defaults to `ARM64`. `X86_64` is the rollback; pre-built image tags then drop their `-arm64` suffix | `ARM64`, `X86_64` |
 
 ## 📋 Deployment Examples
 

@@ -85,11 +85,15 @@ jobs:
           BRANDING=$(jq -r '.context."dev-test".authentik.branding' cdk.json)
           REVISION=$(jq -r '.context."dev-test".authentik.buildRevision' cdk.json)
           
-          AUTHENTIK_TAG="authentik-${VERSION}-${BRANDING}-r${REVISION}"
-          LDAP_TAG="ldap-${VERSION}-r${REVISION}"
+          ARCH_OUT=$(./scripts/github/resolve-arch.sh dev-test)
+          ARCH=$(echo "$ARCH_OUT" | sed -n 's/^arch=//p')
+          ARCH_SUFFIX=$(echo "$ARCH_OUT" | sed -n 's/^suffix=//p')
+          AUTHENTIK_TAG="authentik-${VERSION}-${BRANDING}-r${REVISION}${ARCH_SUFFIX}"
+          LDAP_TAG="ldap-${VERSION}-r${REVISION}${ARCH_SUFFIX}"
           
           echo "authentik-tag=$AUTHENTIK_TAG" >> $GITHUB_OUTPUT
           echo "ldap-tag=$LDAP_TAG" >> $GITHUB_OUTPUT
+          echo "cpu-architecture=$ARCH" >> $GITHUB_OUTPUT
 
       - name: Configure Database Context
         id: db-config
@@ -105,7 +109,7 @@ jobs:
           fi
 
       - name: Deploy Demo with Prod Profile
-        run: npm run cdk deploy -- --context envType=prod --context stackName=${{ vars.DEMO_STACK_NAME }} --context adminUserEmail=${{ vars.DEMO_AUTHENTIK_ADMIN_EMAIL }} --context useS3AuthentikConfigFile=true --context usePreBuiltImages=true --context authentikImageTag=${{ steps.images.outputs.authentik-tag }} --context ldapImageTag=${{ steps.images.outputs.ldap-tag }} ${{ steps.db-config.outputs.db-context }} --require-approval never
+        run: npm run cdk deploy -- --context envType=prod --context stackName=${{ vars.DEMO_STACK_NAME }} --context adminUserEmail=${{ vars.DEMO_AUTHENTIK_ADMIN_EMAIL }} --context useS3AuthentikConfigFile=true --context usePreBuiltImages=true --context authentikImageTag=${{ steps.images.outputs.authentik-tag }} --context ldapImageTag=${{ steps.images.outputs.ldap-tag }} --context cpuArchitecture=${{ steps.images.outputs.cpu-architecture }} ${{ steps.db-config.outputs.db-context }} --require-approval never
 
       - name: Wait for Testing Period
         run: sleep ${{ vars.DEMO_TEST_DURATION || '300' }}

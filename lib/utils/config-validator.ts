@@ -1,4 +1,5 @@
 import type { ContextEnvironmentConfig } from '../stack-config';
+import { resolveCpuArchitecture } from './cpu-architecture';
 
 export class ConfigValidator {
   static validateEnvironmentConfig(config: ContextEnvironmentConfig, environment: string): void {
@@ -41,6 +42,7 @@ export class ConfigValidator {
 
 
   private static validateEcs(ecsConfig: any): void {
+    resolveCpuArchitecture(ecsConfig.cpuArchitecture);
     const validCpuMemoryCombinations = [
       { cpu: 256, memory: [512, 1024, 2048] },
       { cpu: 512, memory: [1024, 2048, 3072, 4096] },

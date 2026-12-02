@@ -39,6 +39,7 @@ import { registerOutputs } from './outputs';
 import { createBaseImportValue, BASE_EXPORT_NAMES } from './cloudformation-imports';
 import { ContextEnvironmentConfig } from './stack-config';
 import { ConfigValidator } from './utils/config-validator';
+import { resolveCpuArchitecture, imageTagSuffix, toAssetPlatform } from './utils/cpu-architecture';
 
 
 export interface AuthInfraStackProps extends StackProps {
@@ -321,8 +322,11 @@ export class AuthInfraStack extends cdk.Stack {
     const branding = envConfig.authentik.branding;
     const buildRevision = envConfig.authentik.buildRevision;
     
-    const defaultAuthentikTag = `authentik:${authentikVersion}-${branding}-r${buildRevision}`;
-    const defaultLdapTag = `ldap:${authentikVersion}-r${buildRevision}`;
+    const cpuArchitecture = resolveCpuArchitecture(envConfig.ecs.cpuArchitecture);
+    // ARM64 images carry an `-arm64` suffix so they never collide with the older x86 tags
+    const tagSuffix = imageTagSuffix(cpuArchitecture);
+    const defaultAuthentikTag = `authentik:${authentikVersion}-${branding}-r${buildRevision}${tagSuffix}`;
+    const defaultLdapTag = `ldap:${authentikVersion}-r${buildRevision}${tagSuffix}`;
     
     // Allow override via context parameters
     const authentikImageTag = app.node.tryGetContext('authentikImageTag') ?? defaultAuthentikTag;
@@ -349,6 +353,7 @@ export class AuthInfraStack extends cdk.Stack {
       sharedDockerAsset = new ecrAssets.DockerImageAsset(this, 'AuthentikDockerAsset', {
         directory: '.',
         file: `docker/authentik-server/${dockerfileName}`,
+        platform: toAssetPlatform(cpuArchitecture),
         buildArgs: {
           AUTHENTIK_VERSION: envConfig.authentik.authentikVersion
         },
