@@ -11,6 +11,8 @@
 ## Version History
 
 ### Unreleased
+- :rocket: Change `sslPolicy` of the Authentik HTTPS listener and the LDAPS listener from `ELBSecurityPolicy-TLS13-1-2-Res-2021-06` to `ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09` (`SslPolicy.TLS13_12_RES_PQ`). The protocols and cipher suites are the same (TLS 1.2 with restricted suites, and TLS 1.3); the policy adds hybrid post-quantum key exchange (X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024) for TLS 1.3 clients that offer ML-KEM, which protects recorded traffic against a future quantum computer. Other clients negotiate a classical key exchange as before. The TAK Server LDAP client (Java 17) has no ML-KEM, so LDAPS stays classical for it. The change updates the listeners in place with no replacement.
+- :white_check_mark: Update test/unit/tls-policy.test.ts to expect the new policy
 ### v2026.8.7
 - :arrow_up: Bump Authentik to 2026.8.7 for both prod and dev-test (cdk.json, Dockerfile ARG defaults, README, docs/PARAMETERS.md and the package version). Upstream release notes: https://docs.goauthentik.io/releases/2026.8#fixed-in-202687. It includes ten security patch backports (notification webhook response, forward auth allowlist, kubeconfig validation, nginx forward auth path normalisation, JWT federation user matching, SAML inflate size limit, event email preview, notification hyperlink scheme, request smuggling, SMS override and policy engine fail-open), unique attribute checks that exclude the edited object (#27700), and `next` kept on the access denied page's cancel link (#27698)
 

@@ -6,7 +6,7 @@
  */
 import { synthStack } from '../__helpers__/cdk-test-utils';
 import { MOCK_CONFIGS } from '../__fixtures__/mock-configs';
-const TLS_POLICY = 'ELBSecurityPolicy-TLS13-1-2-Res-2021-06';
+const TLS_POLICY = 'ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09';
 describe.each([
   ['dev-test', MOCK_CONFIGS.DEV_TEST],
   ['prod', MOCK_CONFIGS.PROD]
@@ -18,7 +18,7 @@ describe.each([
     const protocols = listeners.map(([, resource]) => (resource as { Properties: { Protocol: string } }).Properties.Protocol).sort();
     expect(protocols).toEqual(['HTTPS', 'TLS']);
   });
-  test.each(listeners.map(([id]) => [id]))('%s names the TLS 1.2 and 1.3 policy', (id) => {
+  test.each(listeners.map(([id]) => [id]))('%s names the TLS 1.2 and 1.3 policy with hybrid post-quantum key exchange', (id) => {
     const resource = listeners.find(([listenerId]) => listenerId === id)?.[1] as { Properties: { SslPolicy?: string } };
     expect(resource.Properties.SslPolicy).toBe(TLS_POLICY);
   });
