@@ -173,7 +173,9 @@ export class Ldap extends Construct {
     const ldapsListener = this.loadBalancer.addListener('LdapsListener', {
       port: 636,
       protocol: elbv2.Protocol.TLS,
-      certificates: [{ certificateArn: props.network.sslCertificateArn }]
+      certificates: [{ certificateArn: props.network.sslCertificateArn }],
+      // TLS 1.2 (restricted suites) and 1.3 only, not the 2016-08 default that allows TLS 1.0 and 1.1
+      sslPolicy: elbv2.SslPolicy.TLS13_RES
     });
 
     // Create task execution role
