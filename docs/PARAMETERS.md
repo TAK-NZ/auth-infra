@@ -57,7 +57,7 @@ All configurations are stored in [`cdk.json`](../cdk.json) under the `context` s
         "useS3AuthentikConfigFile": false,
         "enablePostgresReadReplicas": false,
         "branding": "tak-nz",
-        "authentikVersion": "2026.8.7",
+        "authentikVersion": "2026.11.0",
         "outboundEmailServerPort": 587
       },
       "ecr": {
@@ -104,7 +104,7 @@ All configurations are stored in [`cdk.json`](../cdk.json) under the `context` s
         "useS3AuthentikConfigFile": true,
         "enablePostgresReadReplicas": true,
         "branding": "tak-nz",
-        "authentikVersion": "2026.8.7",
+        "authentikVersion": "2026.11.0",
         "outboundEmailServerPort": 587
       },
       "ecr": {
@@ -195,7 +195,7 @@ Use CDK's built-in `--context` flag with **flat parameter names** to override an
 | `useS3AuthentikConfigFile` | Use S3 configuration file | `false` | `true` |
 | `enablePostgresReadReplicas` | Route Authentik read queries to the Aurora reader endpoint (requires Authentik 2026.2.0 or later; see [goauthentik/authentik#15191](https://github.com/goauthentik/authentik/issues/15191)) | `false` | `true` |
 | `branding` | Docker image branding variant | `tak-nz` | `tak-nz` |
-| `authentikVersion` | Authentik version | `2026.8.7` | `2026.8.7` |
+| `authentikVersion` | Authentik version | `2026.11.0` | `2026.11.0` |
 | `outboundEmailServerPort` | Email server port for outbound connections | `587` | `587` |
 | `ipLock.enabled` | Lock a source IP out of the login and recovery flows after repeated failed logins. Switch on only when the client IP can be trusted, see [WAF.md](WAF.md). After changing it, apply the *TAK - Flows and sources* blueprint, see [BLUEPRINTS.md](BLUEPRINTS.md#settings-that-come-from-the-environment) | `false` | `false` |
 | `ipLock.threshold` | Lock at or below this Authentik reputation score: one point per failed login, added up over every username seen from the IP, with each (IP, username) score limited to -5 by Authentik's default tenant settings. -5 locks after five failures; a lower value needs failures against two or more usernames. See [BLUEPRINTS.md](BLUEPRINTS.md#ip-lock) | `-5` | `-5` |
@@ -327,7 +327,7 @@ npm run deploy:dev -- --context useS3AuthentikConfigFile=true
 # Custom branding and version
 npm run deploy:prod -- \
   --context branding=generic \
-  --context authentikVersion=2026.8.7
+  --context authentikVersion=2026.11.0
 ```
 
 ### **Override Syntax Rules**

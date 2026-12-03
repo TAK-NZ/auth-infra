@@ -13,7 +13,7 @@
 # cross-compile for the target (as upstream's ldap.Dockerfile does), so an arm64 image needs
 # no emulation: `docker build --platform linux/arm64 ...` works on an x86 machine. Stage 3
 # has no RUN step, so nothing executes on the target architecture.
-ARG AUTHENTIK_VERSION=2026.8.7
+ARG AUTHENTIK_VERSION=2026.11.0
 
 # --- Stage 1: health-check probe ---------------------------------------------
 # Binds to the outpost as the TAK service account (see bindprobe/main.go). The runtime
@@ -27,8 +27,8 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldfl
 
 # --- Stage 2: build the patched outpost binary ---------------------------------
 # Toolchain image and digest match upstream lifecycle/container/ldap.Dockerfile at
-# version/2026.8.7. Keep in sync when bumping AUTHENTIK_VERSION.
-FROM --platform=${BUILDPLATFORM} docker.io/library/golang:1.27-trixie@sha256:1896654cfc5c2b5ad74c07f29cb36f5d2d1cbed42e3054070fbfe444e521e83c AS builder
+# version/2026.11.0. Keep in sync when bumping AUTHENTIK_VERSION.
+FROM --platform=${BUILDPLATFORM} docker.io/library/golang:1.27-trixie@sha256:f18c3d73a184fb0582828510722e723b63a93f7188d11dd223d9be6f6880e65d AS builder
 ARG AUTHENTIK_VERSION
 ARG TARGETOS
 ARG TARGETARCH

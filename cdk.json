@@ -57,7 +57,7 @@
         "useS3AuthentikConfigFile": false,
         "enablePostgresReadReplicas": false,
         "branding": "tak-nz",
-        "authentikVersion": "2026.8.7",
+        "authentikVersion": "2026.11.0",
         "buildRevision": 20,
         "ipLock": {
           "enabled": false,
@@ -126,7 +126,7 @@
         "useS3AuthentikConfigFile": true,
         "enablePostgresReadReplicas": true,
         "branding": "tak-nz",
-        "authentikVersion": "2026.8.7",
+        "authentikVersion": "2026.11.0",
         "buildRevision": 20,
         "ipLock": {
           "enabled": false,

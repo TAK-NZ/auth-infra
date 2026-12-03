@@ -1,5 +1,5 @@
 diff --git a/internal/outpost/ldap/search/memory/memory.go b/internal/outpost/ldap/search/memory/memory.go
-index 6ded5b6..179fbce 100644
+index 1373407..8e33a03 100644
 --- a/internal/outpost/ldap/search/memory/memory.go
 +++ b/internal/outpost/ldap/search/memory/memory.go
 @@ -32,6 +32,11 @@ type snapshot struct {
@@ -14,9 +14,9 @@ index 6ded5b6..179fbce 100644
  }
  
  type MemorySearcher struct {
-@@ -72,13 +77,21 @@ func (ms *MemorySearcher) fetch() {
- 		Logger:   ms.log,
- 	})
+@@ -84,13 +89,21 @@ func (ms *MemorySearcher) fetch() {
+ 		ms.log.WithError(err).Warning("failed to fetch directory, data may be incomplete")
+ 	}
  	usersByPk := make(map[int32]int, len(users))
 +	usersByDN := make(map[string]int, len(users))
  	for i, u := range users {
@@ -39,7 +39,7 @@ index 6ded5b6..179fbce 100644
  	})
  }
  
-@@ -167,25 +180,37 @@ func (ms *MemorySearcher) Search(req *search.Request) (ldap.ServerSearchResult,
+@@ -179,25 +192,37 @@ func (ms *MemorySearcher) Search(req *search.Request) (ldap.ServerSearchResult,
  		}
  	}
  
@@ -93,7 +93,7 @@ index 6ded5b6..179fbce 100644
  					}
  				}
  			}
-@@ -205,10 +230,16 @@ func (ms *MemorySearcher) Search(req *search.Request) (ldap.ServerSearchResult,
+@@ -217,10 +242,16 @@ func (ms *MemorySearcher) Search(req *search.Request) (ldap.ServerSearchResult,
  		}
  
  		if scope >= 0 && users != nil && utils.IncludeObjectClass(req.FilterObjectClass, constants.GetUserOCs()) {
@@ -115,7 +115,7 @@ index 6ded5b6..179fbce 100644
  			}
  		}
 diff --git a/internal/outpost/ldap/search_memory_test.go b/internal/outpost/ldap/search_memory_test.go
-index b41ca5b..01b7b7b 100644
+index 2b76e4f..5494870 100644
 --- a/internal/outpost/ldap/search_memory_test.go
 +++ b/internal/outpost/ldap/search_memory_test.go
 @@ -6,6 +6,7 @@ import (
@@ -126,7 +126,7 @@ index b41ca5b..01b7b7b 100644
  	"sync"
  	"testing"
  	"time"
-@@ -134,7 +135,7 @@ func memGroup(pk string, numPk int32, name string, users []api.PartialUser) api.
+@@ -151,7 +152,7 @@ func memGroup(pk string, numPk int32, name string, users []api.PartialUser) api.
  	}
  }
  
@@ -135,9 +135,9 @@ index b41ca5b..01b7b7b 100644
  	t.Helper()
  	mux := http.NewServeMux()
  	mux.HandleFunc("/api/v3/core/users/", func(w http.ResponseWriter, r *http.Request) {
-@@ -281,3 +282,164 @@ func TestMemorySearcherRefreshesUserEntry(t *testing.T) {
- 	// lifetime. The memory searcher must never populate it.
- 	assert.Nil(t, pi.GetFlags(memTestAliceDN).UserInfo)
+@@ -403,3 +404,164 @@ func TestMemorySearcherFirstFetchError(t *testing.T) {
+ 		Values: []string{pi.GetGroupDN("x")},
+ 	})
  }
 +
 +// memUser is a plain user with no groups, for directories of more than one.
