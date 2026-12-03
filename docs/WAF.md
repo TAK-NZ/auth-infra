@@ -6,13 +6,14 @@ the `waf` block in `cdk.json` (see [PARAMETERS.md](PARAMETERS.md#waf-configurati
 
 ## Rules
 
-| Rule | Priority | What it matches | Default action |
+| Rule | Priority | What it matches | Action in `cdk.json` (both profiles) |
 |---|---|---|---|
 | `ClientSuppliedForwardingHeaders` | 10 | A request that already has an `X-Forwarded-For`, `X-Real-IP` or `Forwarded` header | `count` |
-| `RateLimitFlowExecutor` | 20 | More than 300 requests in 5 minutes from one source IP to `/api/v3/flows/executor/` (not the LDAP flow) | `count` |
-| `AWSManagedRulesAmazonIpReputationList` | 30 | Source IPs on the AWS managed reputation list | `count` |
+| `RateLimitFlowExecutor` | 20 | More than 300 requests in 5 minutes from one source IP to `/api/v3/flows/executor/` (not the LDAP flow) | `block` |
+| `AWSManagedRulesAmazonIpReputationList` | 30 | Source IPs on the AWS managed reputation list | `block` |
 
-Everything else is allowed.
+Everything else is allowed. A blocked request gets an HTTP 403 from the load balancer and never reaches Authentik. The code
+default for a rule that is not set in `cdk.json` stays `count`.
 
 ### Why the forwarding header rule exists
 Authentik takes the **leftmost** `X-Forwarded-For` value as the client IP. The load balancer appends the real
@@ -24,6 +25,11 @@ leaves Authentik with the one address the load balancer added.
 Proxies that add the header to HTTPS traffic (for example TLS-inspecting gateways) would be blocked as well, so
 run the rule as `count` first and look at who sends the header before switching it to `block`.
 
+**This rule stays on `count`.** Measured on the Demo and Test stacks, real users sit behind proxies that add the header
+and complete logins through them, so blocking would lock them out. The client IP in Authentik therefore stays untrusted:
+keep `authentik.ipLock` off, treat the client IP in Authentik audit events as unreliable, and take client addresses from
+the load balancer logs. The rate rule below and mandatory MFA are the brute-force controls.
+
 ### Why the rate rule excludes the LDAP flow
 The LDAP outpost runs its bind flow through this load balancer, so every bind comes from the VPC's NAT address.
 `tak-ldap-authentication-flow` only runs for an authenticated outpost, so excluding it does not open anything up.
@@ -33,8 +39,8 @@ the exclusion. WAF counts the real connection address here, which a client canno
 ## The IP lock depends on this
 The Authentik IP lock (`authentik.ipLock`, see [BLUEPRINTS.md](BLUEPRINTS.md#ip-lock)) keys on the client IP
 that Authentik sees. While a client can send its own `X-Forwarded-For`, it can pick a fresh IP for every
-attempt and the lock does nothing. Turn the lock on only after `forwardingHeaders` is `block`, or after you
-have decided that the clients that send those headers do not matter. The rate rule does not depend on it.
+attempt and the lock does nothing. Because `forwardingHeaders` stays on `count`, leave the lock off. The rate rule
+does not depend on it.
 
 ## Logs and metrics
 - **Metrics** (CloudWatch namespace `AWS/WAFV2`, dimension `Rule`): `Tak<Stack>AuthForwardingHeaders`,

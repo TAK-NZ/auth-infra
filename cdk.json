@@ -80,9 +80,9 @@
         "forwardingHeaders": "count",
         "rateLimit": {
           "requestsPer5Minutes": 300,
-          "action": "count"
+          "action": "block"
         },
-        "ipReputation": "count",
+        "ipReputation": "block",
         "logRetentionDays": 30
       }
     },
@@ -149,9 +149,9 @@
         "forwardingHeaders": "count",
         "rateLimit": {
           "requestsPer5Minutes": 300,
-          "action": "count"
+          "action": "block"
         },
-        "ipReputation": "count",
+        "ipReputation": "block",
         "logRetentionDays": 90
       }
     },
