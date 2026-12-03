@@ -1,8 +1,8 @@
 diff --git a/authentik/lib/default.yml b/authentik/lib/default.yml
-index 4a6b9bc..e72bd69 100644
+index edee06a..41d5d6d 100644
 --- a/authentik/lib/default.yml
 +++ b/authentik/lib/default.yml
-@@ -130,6 +130,7 @@ outposts:
+@@ -135,6 +135,7 @@ outposts:
  ldap:
    task_timeout_hours: 2
    page_size: 50
@@ -11,10 +11,10 @@ index 4a6b9bc..e72bd69 100644
      ciphers: null
  
 diff --git a/internal/config/struct.go b/internal/config/struct.go
-index 0644a94..0f021bc 100644
+index 6aedbad..47e001e 100644
 --- a/internal/config/struct.go
 +++ b/internal/config/struct.go
-@@ -118,4 +118,7 @@ type LogConfig struct {
+@@ -33,4 +33,7 @@ type LogConfig struct {
  
  type LDAPConfig struct {
  	PageSize int `yaml:"page_size" env:"PAGE_SIZE, overwrite"`
@@ -368,7 +368,7 @@ index 0000000..abd7c9d
 +	}
 +}
 diff --git a/internal/outpost/ldap/search/memory/memory.go b/internal/outpost/ldap/search/memory/memory.go
-index 179fbce..dee929d 100644
+index 8e33a03..bef384f 100644
 --- a/internal/outpost/ldap/search/memory/memory.go
 +++ b/internal/outpost/ldap/search/memory/memory.go
 @@ -5,7 +5,9 @@ import (
@@ -381,7 +381,7 @@ index 179fbce..dee929d 100644
  
  	"beryju.io/ldap"
  	"github.com/getsentry/sentry-go"
-@@ -56,26 +58,48 @@ func NewMemorySearcher(si server.LDAPServerInstance, existing search.Searcher) *
+@@ -56,37 +58,48 @@ func NewMemorySearcher(si server.LDAPServerInstance, existing search.Searcher) *
  	if existing != nil {
  		if ems, ok := existing.(*MemorySearcher); ok {
  			ems.si = si
@@ -409,8 +409,7 @@ index 179fbce..dee929d 100644
  }
  
 -func (ms *MemorySearcher) fetch() {
--	// Error is not handled here, we get an empty/truncated list and the error is logged
--	users, _ := ak.Paginator(ms.si.GetAPIClient().CoreAPI.CoreUsersList(context.TODO()).IncludeGroups(true), ak.PaginatorOptions{
+-	users, usersErr := ak.Paginator(ms.si.GetAPIClient().CoreAPI.CoreUsersList(context.TODO()).IncludeGroups(true), ak.PaginatorOptions{
 -		PageSize: config.Get().LDAP.PageSize,
 -		Logger:   ms.log,
 +// fetch reads every user and group and replaces the snapshot. On an error the snapshot is left as it was.
@@ -427,20 +426,31 @@ index 179fbce..dee929d 100644
 +	wg.Go(func() {
 +		users, usersErr = ak.ParallelPaginator(ms.si.GetAPIClient().CoreAPI.CoreUsersList(context.TODO()).IncludeGroups(true), opts)
  	})
--	groups, _ := ak.Paginator(ms.si.GetAPIClient().CoreAPI.CoreGroupsList(context.TODO()).IncludeUsers(true).IncludeChildren(true).IncludeParents(true), ak.PaginatorOptions{
+-	groups, groupsErr := ak.Paginator(ms.si.GetAPIClient().CoreAPI.CoreGroupsList(context.TODO()).IncludeUsers(true).IncludeChildren(true).IncludeParents(true), ak.PaginatorOptions{
 -		PageSize: config.Get().LDAP.PageSize,
 -		Logger:   ms.log,
 +	wg.Go(func() {
 +		groups, groupsErr = ak.ParallelPaginator(ms.si.GetAPIClient().CoreAPI.CoreGroupsList(context.TODO()).IncludeUsers(true).IncludeChildren(true).IncludeParents(true), opts)
  	})
 +	wg.Wait()
-+	if err := errors.Join(usersErr, groupsErr); err != nil {
++	// Users and groups are kept together so the two never come from different fetches.
+ 	if err := errors.Join(usersErr, groupsErr); err != nil {
+-		// A failed fetch may be empty or incomplete. Keep serving the
+-		// previous snapshot rather than replacing it; users and groups are
+-		// kept together so the two never come from different fetches. The
+-		// next refresh tries again.
+-		if ms.cache.Load() != nil {
+-			ms.log.WithError(err).Warning("failed to refresh directory, keeping previous data")
+-			return
+-		}
+-		// There is nothing to fall back to on the first fetch, so serve
+-		// whatever was returned until a refresh succeeds.
+-		ms.log.WithError(err).Warning("failed to fetch directory, data may be incomplete")
 +		return err
-+	}
+ 	}
  	usersByPk := make(map[int32]int, len(users))
  	usersByDN := make(map[string]int, len(users))
- 	for i, u := range users {
-@@ -93,6 +117,7 @@ func (ms *MemorySearcher) fetch() {
+@@ -105,6 +118,7 @@ func (ms *MemorySearcher) fetch() {
  		usersByDN:  usersByDN,
  		groupsByDN: groupsByDN,
  	})
@@ -448,3 +458,56 @@ index 179fbce..dee929d 100644
  }
  
  func (ms *MemorySearcher) SearchBase(req *search.Request) (ldap.ServerSearchResult, error) {
+diff --git a/internal/outpost/ldap/search_memory_test.go b/internal/outpost/ldap/search_memory_test.go
+index 5494870..b4b4295 100644
+--- a/internal/outpost/ldap/search_memory_test.go
++++ b/internal/outpost/ldap/search_memory_test.go
+@@ -373,12 +373,11 @@ func TestMemorySearcherKeepsSnapshotOnFetchError(t *testing.T) {
+ 	})
+ }
+ 
+-// TestMemorySearcherFirstFetchError pins that when the very first fetch fails
+-// partially, the searcher serves what it did get, and a later successful
+-// refresh replaces it.
++// TestMemorySearcherFirstFetchError pins that the outpost never answers from a
++// directory the very first fetch only partly got: the constructor keeps
++// retrying until a fetch works, then serves the complete directory.
+ func TestMemorySearcherFirstFetchError(t *testing.T) {
+ 	groupX := memPartialGroup(memTestGroupXPk, 10, "x")
+-
+ 	dir := &memDirectory{}
+ 	dir.set(
+ 		[]api.User{memAliceUser([]api.PartialGroup{groupX})},
+@@ -387,18 +386,25 @@ func TestMemorySearcherFirstFetchError(t *testing.T) {
+ 		},
+ 	)
+ 	dir.setFailing(false, true)
+-
+ 	client, closeServer := memNewAPIClient(t, dir)
+ 	defer closeServer()
+-
+ 	pi := memProviderInstance(client)
+ 	pi.SetFlags(memTestAliceDN, &flags.UserFlags{UserPk: 1, CanSearch: false})
+-
+-	searcher := memory.NewMemorySearcher(pi, nil)
+-	assert.Equal(t, memTestAliceDN, memSelfSearch(t, searcher).DN)
+-
++	done := make(chan *memory.MemorySearcher, 1)
++	go func() { done <- memory.NewMemorySearcher(pi, nil) }()
++	select {
++	case <-done:
++		t.Fatal("the searcher must not be built from a directory whose first fetch failed")
++	case <-time.After(500 * time.Millisecond):
++	}
+ 	dir.setFailing(false, false)
+-	searcher = memory.NewMemorySearcher(pi, searcher)
++	var searcher *memory.MemorySearcher
++	select {
++	case searcher = <-done:
++	case <-time.After(30 * time.Second):
++		t.Fatal("the searcher was not built after the API recovered")
++	}
++	assert.Equal(t, memTestAliceDN, memSelfSearch(t, searcher).DN)
+ 	memAssertAttribute(t, memSelfSearch(t, searcher).Attributes, &ldap.EntryAttribute{
+ 		Name:   "memberOf",
+ 		Values: []string{pi.GetGroupDN("x")},

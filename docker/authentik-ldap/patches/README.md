@@ -55,6 +55,10 @@ forever with no pause and no limit.
 - The cached searcher fetches users and groups at the same time. If a fetch fails, a refresh
   keeps the snapshot it already has, and the first fetch is repeated every 5 seconds until it
   works, so the outpost never answers from an empty or truncated directory.
+- 2026.11.0 keeps the cached directory when a refresh fails (upstream #26420), and on a failed
+  *first* fetch serves what it got. This patch keeps the refresh behaviour and replaces the
+  first-fetch behaviour with the retry above; upstream's `TestMemorySearcherFirstFetchError`,
+  which pinned serving a partial first fetch, is rewritten to pin the retry.
 
 **Measured** (same setup, 10,016 users, one sync from an empty outpost to the listener opening, a local server limited
 to about 2 cores): stock 162 s; patch with a concurrency of 1 (users and groups at the same time) 91 s; 4 pages at a
