@@ -109,7 +109,7 @@ npm run cdk:bootstrap       # Bootstrap CDK
 After successful deployment:
 
 - **Authentik Web UI**: `https://account.{domain}`
-- **LDAP Service**: `ldap.{domain}:389` (LDAP) / `ldap.{domain}:636` (LDAPS)
+- **LDAP Service**: `ldap.{domain}:636` (LDAPS only, no plaintext LDAP)
 - **Admin Credentials**: Stored in AWS Secrets Manager
 - **Database**: Private endpoint (accessible via ECS tasks)
 - **Redis**: Private endpoint (accessible via ECS tasks)

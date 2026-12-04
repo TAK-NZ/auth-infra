@@ -164,12 +164,7 @@ export class Ldap extends Construct {
       securityGroups: [nlbSecurityGroup]
     });
 
-    // Create listeners for LDAP and LDAPS
-    const ldapListener = this.loadBalancer.addListener('LdapListener', {
-      port: 389,
-      protocol: elbv2.Protocol.TCP
-    });
-
+    // LDAPS only. There is no plaintext LDAP listener on 389: nothing used it, and a bind sends the password in clear
     const ldapsListener = this.loadBalancer.addListener('LdapsListener', {
       port: 636,
       protocol: elbv2.Protocol.TLS,
@@ -338,20 +333,7 @@ export class Ldap extends Construct {
       healthCheckGracePeriod: Duration.minutes(LDAP_HEALTH_CHECK_GRACE_MINUTES)
     });
 
-    // Create target groups for LDAP and LDAPS
-    const ldapTargetGroup = new elbv2.NetworkTargetGroup(this, 'LdapTargetGroup', {
-      targetGroupName: `tak-${props.contextConfig.stackName.toLowerCase()}-ldap`,
-      vpc: props.infrastructure.vpc,
-      targetType: elbv2.TargetType.IP,
-      port: 3389,
-      protocol: elbv2.Protocol.TCP,
-      healthCheck: {
-        port: '3389',
-        protocol: elbv2.Protocol.TCP,
-        interval: Duration.seconds(30)
-      }
-    });
-
+    // Create the target group for LDAPS
     const ldapsTargetGroup = new elbv2.NetworkTargetGroup(this, 'LdapsTargetGroup', {
       targetGroupName: `tak-${props.contextConfig.stackName.toLowerCase()}-ldaps`,
       vpc: props.infrastructure.vpc,
@@ -365,15 +347,9 @@ export class Ldap extends Construct {
       }
     });
 
-    // Register targets
-    ldapTargetGroup.addTarget(this.ecsService);
+    // Register the target
     ldapsTargetGroup.addTarget(this.ecsService);
-
-    // Add default actions to listeners
-    ldapListener.addAction('LdapAction', {
-      action: elbv2.NetworkListenerAction.forward([ldapTargetGroup])
-    });
-
+    // Add the default action to the listener
     ldapsListener.addAction('LdapsAction', {
       action: elbv2.NetworkListenerAction.forward([ldapsTargetGroup])
     });

@@ -535,7 +535,6 @@ export class AuthInfraStack extends cdk.Stack {
       authentikAlbDns: authentikELB.loadBalancer.loadBalancerDnsName,
       authentikUrl: `https://${authentikCustomDomain}`,
       ldapNlbDns: ldap.loadBalancer.loadBalancerDnsName,
-      ldapEndpoint: `ldap://${ldapCustomDomain}:389`,
       ldapsEndpoint: `ldaps://${ldapCustomDomain}:636`,
       ldapBaseDn: ldapBaseDn,
       ldapTokenRetrieverLambdaArn: ldapTokenRetriever.lambdaFunction.functionArn

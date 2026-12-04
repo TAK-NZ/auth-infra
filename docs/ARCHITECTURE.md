@@ -145,7 +145,6 @@ The infrastructure implements a layered security model with dedicated security g
 - **Port 443/TCP** from `0.0.0.0/0` (IPv4) and `::/0` (IPv6) - HTTPS web interface
 
 **LDAPNLB Security Group** (Network Load Balancer)
-- **Port 389/TCP** from VPC CIDR (IPv4/IPv6) - LDAP access
 - **Port 636/TCP** from VPC CIDR (IPv4/IPv6) - LDAPS access
 
 #### Application Services
@@ -157,7 +156,6 @@ The infrastructure implements a layered security model with dedicated security g
 - **No inbound rules** - Worker processes background tasks, no incoming connections required
 
 **AuthentikLdap Security Group** (LDAP Outpost)
-- **Port 3389/TCP** from LDAPNLB Security Group - LDAP traffic from NLB
 - **Port 6636/TCP** from LDAPNLB Security Group - LDAPS traffic from NLB
 
 #### Data Layer Services

@@ -164,11 +164,6 @@ export class SecurityGroups extends Construct {
     // LDAP inbound rules - add after NLB security group is fully configured
     this.ldap.addIngressRule(
       ec2.Peer.securityGroupId(this.ldapNlb.securityGroupId),
-      ec2.Port.tcp(AUTHENTIK_CONSTANTS.NLB_LDAP_PORT),
-      'Allow LDAP traffic from NLB'
-    );
-    this.ldap.addIngressRule(
-      ec2.Peer.securityGroupId(this.ldapNlb.securityGroupId),
       ec2.Port.tcp(AUTHENTIK_CONSTANTS.NLB_LDAPS_PORT),
       'Allow LDAPS traffic from NLB'
     );
@@ -269,21 +264,11 @@ export class SecurityGroups extends Construct {
     // IPv4 rules
     securityGroup.addIngressRule(
       ec2.Peer.ipv4(Fn.importValue(createBaseImportValue(stackNameComponent, BASE_EXPORT_NAMES.VPC_CIDR_IPV4))),
-      ec2.Port.tcp(AUTHENTIK_CONSTANTS.LDAP_PORT),
-      'Allow LDAP access from VPC IPv4'
-    );
-    securityGroup.addIngressRule(
-      ec2.Peer.ipv4(Fn.importValue(createBaseImportValue(stackNameComponent, BASE_EXPORT_NAMES.VPC_CIDR_IPV4))),
       ec2.Port.tcp(AUTHENTIK_CONSTANTS.LDAPS_PORT),
       'Allow LDAPS access from VPC IPv4'
     );
 
     // IPv6 rules
-    securityGroup.addIngressRule(
-      ec2.Peer.ipv6(Fn.importValue(createBaseImportValue(stackNameComponent, BASE_EXPORT_NAMES.VPC_CIDR_IPV6))),
-      ec2.Port.tcp(AUTHENTIK_CONSTANTS.LDAP_PORT),
-      'Allow LDAP access from VPC IPv6'
-    );
     securityGroup.addIngressRule(
       ec2.Peer.ipv6(Fn.importValue(createBaseImportValue(stackNameComponent, BASE_EXPORT_NAMES.VPC_CIDR_IPV6))),
       ec2.Port.tcp(AUTHENTIK_CONSTANTS.LDAPS_PORT),
@@ -298,21 +283,11 @@ export class SecurityGroups extends Construct {
     // IPv4 rules for health checks
     securityGroup.addEgressRule(
       ec2.Peer.ipv4(Fn.importValue(createBaseImportValue(stackNameComponent, BASE_EXPORT_NAMES.VPC_CIDR_IPV4))),
-      ec2.Port.tcp(AUTHENTIK_CONSTANTS.NLB_LDAP_PORT),
-      'Allow health check to LDAP container IPv4'
-    );
-    securityGroup.addEgressRule(
-      ec2.Peer.ipv4(Fn.importValue(createBaseImportValue(stackNameComponent, BASE_EXPORT_NAMES.VPC_CIDR_IPV4))),
       ec2.Port.tcp(AUTHENTIK_CONSTANTS.NLB_LDAPS_PORT),
       'Allow health check to LDAPS container IPv4'
     );
 
     // IPv6 rules for health checks
-    securityGroup.addEgressRule(
-      ec2.Peer.ipv6(Fn.importValue(createBaseImportValue(stackNameComponent, BASE_EXPORT_NAMES.VPC_CIDR_IPV6))),
-      ec2.Port.tcp(AUTHENTIK_CONSTANTS.NLB_LDAP_PORT),
-      'Allow health check to LDAP container IPv6'
-    );
     securityGroup.addEgressRule(
       ec2.Peer.ipv6(Fn.importValue(createBaseImportValue(stackNameComponent, BASE_EXPORT_NAMES.VPC_CIDR_IPV6))),
       ec2.Port.tcp(AUTHENTIK_CONSTANTS.NLB_LDAPS_PORT),

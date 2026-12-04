@@ -268,7 +268,7 @@ aws cloudformation describe-stacks --stack-name TAK-Dev-AuthInfra \
 
 ### **Access Services**
 - **Authentik Web Interface**: `https://account.{domain}`
-- **LDAP Endpoint**: `ldap.{domain}:389` (LDAP) / `ldap.{domain}:636` (LDAPS)
+- **LDAP Endpoint**: `ldap.{domain}:636` (LDAPS only, no plaintext LDAP)
 
 ### **Cleanup**
 ```bash

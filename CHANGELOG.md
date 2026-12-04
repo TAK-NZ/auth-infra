@@ -11,6 +11,8 @@
 ## Version History
 
 ### Unreleased
+- :rocket: Remove the plaintext LDAP listener (port 389) from the LDAP network load balancer, with its target group on 3389, the security group rules for 389 and 3389, and the `LdapEndpoint` output and export. LDAPS on 636 is the only LDAP endpoint. Nothing used 389: over 14 days on Test the load balancer saw no plaintext flows apart from two days of manual bind tests, TAK Server reads `LdapsEndpoint`, and no stack imported `LdapEndpoint`. The ECS service drops one target group, so the LDAP task is replaced by a rolling deployment. A bind over plaintext LDAP sends the password in clear.
+- :white_check_mark: Add test/unit/ldap-endpoints.test.ts: the LDAP load balancer has one listener (636, TLS), one target group (6636), no security group rule for 389 or 3389, and no `LdapEndpoint` output, in both profiles
 - :rocket: Switch the WAF rate limit (`waf.rateLimit.action`) and the AWS managed IP reputation list (`waf.ipReputation`) from `count` to `block` in both profiles. A blocked request gets an HTTP 403 from the load balancer. Counting on Test and Demo showed no legitimate login hit either rule: the reputation matches were scanners and exploit probes, and the only rate-limit hits came from our own test. `waf.forwardingHeaders` stays on `count`, because real users sit behind proxies that add `X-Forwarded-For`. To roll back, set the action to `count` again.
 - :pencil2: Update docs/WAF.md and docs/PARAMETERS.md: the current actions, why the forwarding header rule stays on `count`, and that the Authentik IP lock stays off
 ### v2026.11.0
