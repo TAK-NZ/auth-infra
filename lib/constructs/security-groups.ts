@@ -162,6 +162,12 @@ export class SecurityGroups extends Construct {
     this.addLdapNlbInboundRules(this.ldapNlb, props.stackNameComponent);
 
     // LDAP inbound rules - add after NLB security group is fully configured
+    // The LDAPS listener terminates TLS at the load balancer and forwards plain LDAP to the container port 3389
+    this.ldap.addIngressRule(
+      ec2.Peer.securityGroupId(this.ldapNlb.securityGroupId),
+      ec2.Port.tcp(AUTHENTIK_CONSTANTS.NLB_LDAP_PORT),
+      'Allow LDAP traffic from NLB'
+    );
     this.ldap.addIngressRule(
       ec2.Peer.securityGroupId(this.ldapNlb.securityGroupId),
       ec2.Port.tcp(AUTHENTIK_CONSTANTS.NLB_LDAPS_PORT),
@@ -280,14 +286,24 @@ export class SecurityGroups extends Construct {
    * Add LDAP NLB outbound rules for health checks
    */
   private addLdapNlbOutboundRules(securityGroup: ec2.SecurityGroup, stackNameComponent: string): void {
-    // IPv4 rules for health checks
+    // IPv4 rules: the forwarded traffic (3389) and the health check (6636)
+    securityGroup.addEgressRule(
+      ec2.Peer.ipv4(Fn.importValue(createBaseImportValue(stackNameComponent, BASE_EXPORT_NAMES.VPC_CIDR_IPV4))),
+      ec2.Port.tcp(AUTHENTIK_CONSTANTS.NLB_LDAP_PORT),
+      'Allow health check to LDAP container IPv4'
+    );
     securityGroup.addEgressRule(
       ec2.Peer.ipv4(Fn.importValue(createBaseImportValue(stackNameComponent, BASE_EXPORT_NAMES.VPC_CIDR_IPV4))),
       ec2.Port.tcp(AUTHENTIK_CONSTANTS.NLB_LDAPS_PORT),
       'Allow health check to LDAPS container IPv4'
     );
 
-    // IPv6 rules for health checks
+    // IPv6 rules: the forwarded traffic (3389) and the health check (6636)
+    securityGroup.addEgressRule(
+      ec2.Peer.ipv6(Fn.importValue(createBaseImportValue(stackNameComponent, BASE_EXPORT_NAMES.VPC_CIDR_IPV6))),
+      ec2.Port.tcp(AUTHENTIK_CONSTANTS.NLB_LDAP_PORT),
+      'Allow health check to LDAP container IPv6'
+    );
     securityGroup.addEgressRule(
       ec2.Peer.ipv6(Fn.importValue(createBaseImportValue(stackNameComponent, BASE_EXPORT_NAMES.VPC_CIDR_IPV6))),
       ec2.Port.tcp(AUTHENTIK_CONSTANTS.NLB_LDAPS_PORT),

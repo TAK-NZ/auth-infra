@@ -40,6 +40,11 @@ export const AUTHENTIK_CONSTANTS = {
   SERVER_PORT: 9443,
   /** Secure LDAP port */
   LDAPS_PORT: 636,
+  /**
+   * Port the LDAP outpost container listens on for plain LDAP. The LDAPS listener of the load balancer terminates TLS and
+   * forwards to this port (the target group's own port, 6636, is only used for the health check)
+   */
+  NLB_LDAP_PORT: 3389,
   /** Network Load Balancer LDAPS port */
   NLB_LDAPS_PORT: 6636
 } as const;

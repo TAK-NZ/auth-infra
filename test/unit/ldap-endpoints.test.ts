@@ -2,7 +2,8 @@
  * LDAP endpoints of the stack.
  *
  * The LDAP network load balancer offers LDAPS (636) only. There is no plaintext LDAP listener on 389: a bind sends the
- * password in clear, and nothing used the listener.
+ * password in clear, and nothing used the listener. The container port 3389 stays open from the load balancer, because
+ * the LDAPS listener forwards plain LDAP there after ending TLS.
  */
 import { synthStack } from '../__helpers__/cdk-test-utils';
 import { MOCK_CONFIGS } from '../__fixtures__/mock-configs';
@@ -34,19 +35,35 @@ describe.each([
     expect(networkGroups.map((r) => r.Properties.Port)).toEqual([6636]);
   });
 
-  test('no security group rule opens the plaintext LDAP ports 389 and 3389', () => {
-    const plaintextPorts = (resource: Resource): boolean => {
-      const props = resource.Properties;
-      const ports = [props.FromPort, props.ToPort];
-      return ports.some((p) => p === 389 || p === 3389);
-    };
-    const standalone = resources.filter((r) => /SecurityGroup(Ingress|Egress)$/.test(r.Type)).filter(plaintextPorts);
-    const inline = resources
+  // Every security group rule, standalone or inline, with its direction
+  const rules = [
+    ...resources
+      .filter((r) => /SecurityGroup(Ingress|Egress)$/.test(r.Type))
+      .map((r) => ({ direction: r.Type.endsWith('Ingress') ? 'ingress' : 'egress', props: r.Properties })),
+    ...resources
       .filter((r) => r.Type === 'AWS::EC2::SecurityGroup')
-      .flatMap((r) => [...((r.Properties.SecurityGroupIngress as Resource['Properties'][]) ?? []), ...((r.Properties.SecurityGroupEgress as Resource['Properties'][]) ?? [])])
-      .filter((rule) => [rule.FromPort, rule.ToPort].some((p) => p === 389 || p === 3389));
-    expect(standalone).toHaveLength(0);
-    expect(inline).toHaveLength(0);
+      .flatMap((r) => [
+        ...((r.Properties.SecurityGroupIngress as Resource['Properties'][]) ?? []).map((props) => ({ direction: 'ingress', props })),
+        ...((r.Properties.SecurityGroupEgress as Resource['Properties'][]) ?? []).map((props) => ({ direction: 'egress', props }))
+      ])
+  ];
+  const onPort = (port: number, direction: string) =>
+    rules.filter((rule) => rule.direction === direction && [rule.props.FromPort, rule.props.ToPort].includes(port));
+
+  test('no security group rule opens the plaintext LDAP port 389', () => {
+    expect(onPort(389, 'ingress')).toHaveLength(0);
+    expect(onPort(389, 'egress')).toHaveLength(0);
+  });
+
+  // The LDAPS listener ends TLS at the load balancer and forwards plain LDAP to the container port 3389. The target
+  // group's own port (6636) is only the health check. Dropping the 3389 rules breaks every bind through the load balancer.
+  test('the LDAPS listener has a path to the container port 3389: service registration and security group rules', () => {
+    const service = resources.find((r) => r.Type === 'AWS::ECS::Service' && JSON.stringify(r.Properties).includes('LdapsTargetGroup'));
+    expect(service).toBeDefined();
+    const registrations = (service!.Properties.LoadBalancers as { ContainerPort: number }[]).map((lb) => lb.ContainerPort);
+    expect(registrations).toEqual([3389]);
+    expect(onPort(3389, 'ingress').length).toBeGreaterThanOrEqual(1);
+    expect(onPort(3389, 'egress').length).toBeGreaterThanOrEqual(2);
   });
 
   test('there is no LdapEndpoint output or export, only LdapsEndpoint', () => {

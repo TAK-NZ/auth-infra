@@ -156,7 +156,8 @@ The infrastructure implements a layered security model with dedicated security g
 - **No inbound rules** - Worker processes background tasks, no incoming connections required
 
 **AuthentikLdap Security Group** (LDAP Outpost)
-- **Port 6636/TCP** from LDAPNLB Security Group - LDAPS traffic from NLB
+- **Port 3389/TCP** from LDAPNLB Security Group - LDAP traffic forwarded from the LDAPS listener (TLS ends at the NLB)
+- **Port 6636/TCP** from LDAPNLB Security Group - health check of the LDAPS target group
 
 #### Data Layer Services
 
