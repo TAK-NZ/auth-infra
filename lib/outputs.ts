@@ -21,7 +21,6 @@ export interface OutputParams {
   authentikAlbDns: string;
   authentikUrl: string;
   ldapNlbDns: string;
-  ldapEndpoint: string;
   ldapsEndpoint: string;
   ldapBaseDn: string;
   ldapTokenRetrieverLambdaArn: string;
@@ -52,7 +51,6 @@ export function registerOutputs(params: OutputParams): void {
     { key: 'AuthentikTeamManagerTokenArn', value: params.authentikTeamManagerTokenArn, description: 'Authentik scoped API token ARN for TAKTeamManager (least-privilege service account)' },
     { key: 'AuthentikCloudTakTokenArn', value: params.authentikCloudTakTokenArn, description: 'Authentik scoped API token ARN for CloudTAK (least-privilege service account)' },
     { key: 'AuthentikUrl', value: params.authentikUrl, description: 'Authentik application URL' },
-    { key: 'LdapEndpoint', value: params.ldapEndpoint, description: 'LDAP endpoint URL' },
     { key: 'LdapsEndpoint', value: params.ldapsEndpoint, description: 'LDAPS endpoint URL' },
     { key: 'LdapBaseDn', value: params.ldapBaseDn, description: 'LDAP base DN for directory structure' },
   ];
