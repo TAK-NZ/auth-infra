@@ -9,6 +9,9 @@
 # whether or not the permission is held. The script uses the token's own service account and the first group.
 # The two reads answer 200.
 #
+# Authentik lets any account create a token for itself (see the last block). Such a token has the same
+# permissions as the account, nothing more.
+#
 # Not checked here: delete_user and delete_group. A delete cannot be made harmless. The exact permission list of
 # the role is pinned by test/unit/blueprints.test.ts instead.
 #
@@ -88,11 +91,16 @@ check 403 PATCH "/api/v3/core/users/${SVC_PK}/" '{}'                            
 check 403 POST  "/api/v3/core/groups/${GROUP_PK}/remove_user/" '{}'                 # remove_user_from_group
 check 403 POST  "/api/v3/core/groups/" '{}'                                         # add_group
 check 403 PATCH "/api/v3/core/groups/${GROUP_PK}/" '{}'                             # change_group
-check 403 POST  "/api/v3/core/tokens/" '{}'                                         # add_token
 check 403 POST  "/api/v3/core/users/service_account/" '{}'                          # add_token (and add_user)
 check 403 POST  "/api/v3/rbac/roles/" '{}'                                          # roles
 check 403 POST  "/api/v3/flows/instances/" '{}'                                     # flows
 check 403 POST  "/api/v3/providers/oauth2/" '{}'                                    # providers
+
+echo
+echo "Open to every account by Authentik's design (not a permission of this role):"
+# TokenViewSet sets rbac_allow_create_without_perm, and perform_create makes a token created by a
+# non-superuser belong to the caller. The call answers 400 for an empty body, not 403.
+check 400 POST  "/api/v3/core/tokens/" '{}'                                         # a token for itself
 
 echo
 if [ "$FAILED" -ne 0 ]; then

@@ -168,8 +168,8 @@ AWS_PROFILE=<profile> scripts/verify-aiinfra-token.sh <environment-stack-name> <
 ```
 The script reads the URL, the token and nothing else from the stack and Secrets Manager. Every write call has an empty
 body, so nothing changes: a held permission answers 400 and a missing one answers 403. It checks the five granted
-permissions and nine others (change, remove from group, create group, tokens, roles, flows, providers).
-`delete_user` and `delete_group` cannot be checked without deleting something. The blueprint test pins the role's exact
+permissions and eight others (change user, remove from group, create group, change group, the service account endpoint, roles, flows, providers).
+`delete_user` and `delete_group` cannot be checked without deleting something. The script also shows that `POST /core/tokens/` answers 400, not 403: Authentik lets every account create a token for itself (`rbac_allow_create_without_perm` in `TokenViewSet`), and a token created by a non-superuser always belongs to the caller. Such a token has no more permissions than the account. It does outlive a rotation of the secret, so after a suspected leak, delete the account's tokens in Authentik as well as rotating the secret. The blueprint test pins the role's exact
 permission list instead. The expected statuses come from reading the Authentik 2026.11.0 source; the first run on a
 real instance confirms them.
 ## Consuming these tokens from an application's own CDK stack
