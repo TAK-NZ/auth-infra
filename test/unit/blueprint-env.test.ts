@@ -82,3 +82,31 @@ describe('IP lock environment', () => {
   });
 });
 
+
+// authentik/blueprints/tak-aiinfra-setup.yaml reads AUTHENTIK_BOOTSTRAP_AIINFRA_TOKEN, and ai-infra's
+// provisioner imports the secret through the AuthentikAiInfraTokenArn export.
+describe('AI Infra scoped token', () => {
+  const template = synth();
+  test('a 64 character secret is generated and encrypted, with the same layout as the other scoped tokens', () => {
+    const secrets = Object.values(template.findResources('AWS::SecretsManager::Secret')) as any[];
+    const secret = secrets.find((s) => String(s.Properties.Name).endsWith('/Authentik/AiInfra-API-Token'));
+    expect(secret).toBeDefined();
+    expect(secret.Properties.GenerateSecretString).toMatchObject({ ExcludePunctuation: true, PasswordLength: 64 });
+    expect(secret.Properties.KmsKeyId).toBeDefined();
+  });
+  test('the worker gets it as AUTHENTIK_BOOTSTRAP_AIINFRA_TOKEN, the server does not', () => {
+    const withToken: string[] = [];
+    for (const def of Object.values(template.findResources('AWS::ECS::TaskDefinition')) as any[]) {
+      for (const container of def.Properties.ContainerDefinitions ?? []) {
+        const names = (container.Secrets ?? []).map((s: any) => s.Name);
+        if (names.includes('AUTHENTIK_BOOTSTRAP_AIINFRA_TOKEN')) withToken.push(names.includes('AUTHENTIK_BOOTSTRAP_TEAMMANAGER_TOKEN') ? 'with the other scoped tokens' : 'alone');
+      }
+    }
+    expect(withToken).toEqual(['with the other scoped tokens']);
+  });
+  test('the secret ARN is exported as AuthentikAiInfraTokenArn', () => {
+    const outputs = template.toJSON().Outputs as Record<string, any>;
+    const output = Object.values(outputs).find((o) => JSON.stringify(o.Export?.Name ?? '').includes('-AuthentikAiInfraTokenArn'));
+    expect(output).toBeDefined();
+  });
+});

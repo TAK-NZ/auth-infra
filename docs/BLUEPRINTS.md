@@ -13,7 +13,7 @@ every deploy, applies `tak-ldap-setup.yaml`, `tak-branding-change.yaml` (which a
 first) and then `tak-cleanup.yaml`, waits for each result and fails the deploy when one does not succeed. The
 custom resource depends on the server and worker ECS services, so it starts after the old tasks are gone. If
 Authentik has not registered a file yet, the Lambda creates the blueprint instance.
-`tak-cloudtak-setup.yaml` and `tak-teammanager-setup.yaml` are left to Authentik's own discovery: they need
+`tak-cloudtak-setup.yaml`, `tak-teammanager-setup.yaml` and `tak-aiinfra-setup.yaml` are left to Authentik's own discovery: they need
 objects that other stacks create, and do not apply on an instance without them.
 A change to either file therefore reaches the instance only when Authentik's hourly discovery applies it, not at the end of the deploy. (Observed on Test: after a deploy the Team Manager role still had its old permission list until the blueprint was applied by hand with `POST /managed/blueprints/<pk>/apply/`.) After changing `tak-teammanager-setup.yaml`, wait for the next discovery run or apply it from the Authentik admin interface.
 
@@ -22,6 +22,7 @@ A change to either file therefore reaches the instance only when Authentik's hou
 | `tak-ldap-setup.yaml` | TAK - LDAP Setup | LDAP service account, LDAP flow (`tak-ldap-authentication-flow`), provider, application and outpost |
 | `tak-cloudtak-setup.yaml` | TAK - CloudTAK Service Account Setup | Scoped service account for CloudTAK |
 | `tak-teammanager-setup.yaml` | TAK - TAKTeamManager Service Account Setup | Scoped service account for Team Manager |
+| `tak-aiinfra-setup.yaml` | TAK - AiInfra Service Account Setup | Scoped service account for ai-infra's bot provisioner |
 | `tak-flows.yaml` | TAK - Flows and sources | Login, passkey login, password change, user settings, enrollment and recovery flows, with their stages, prompts and policies, the MFA rules, the password policy and the IP lock on the login and recovery flows. The name predates the removal of the social login sources and stays, because other blueprints refer to it |
 | `tak-cleanup.yaml` | TAK - Cleanup of removed objects | Deletes objects that earlier versions created (the Google and Apple sources and their flows, the captcha stage, the administrator-only MFA stage, the second passkey flow `tak-passwordless-flow`, the flow `tak-password-change`, the login stage of the recovery flow). Can be deleted once every instance has applied it |
 | `tak-branding-change.yaml` | TAK - Branding change | Default brand: custom CSS (passkey button label, hidden Connected services tab and Save button), the user settings flow, English as the language, `tak-auth` as the login flow and `tak-recovery-flow` as the recovery flow. Applies `tak-flows.yaml` first |

@@ -677,6 +677,51 @@ describe('TAKTeamManager service role (tak-teammanager-setup.yaml)', () => {
   });
 });
 
+describe('AI Infra service role (tak-aiinfra-setup.yaml)', () => {
+  const entries = loadBlueprint('tak-aiinfra-setup.yaml').entries;
+  const role = entry(entries, 'authentik_rbac.role', { name: 'AI Infra Service Role' });
+  const permissions = role.attrs?.permissions as string[];
+  test('holds exactly the five permissions of the bot provisioner\'s five calls', () => {
+    // find a user, create a service account, set its password, find a group, add the account to the group
+    expect([...permissions].sort()).toEqual([
+      'authentik_core.add_user',
+      'authentik_core.add_user_to_group',
+      'authentik_core.reset_user_password',
+      'authentik_core.view_group',
+      'authentik_core.view_user'
+    ]);
+  });
+  test('cannot edit or delete users, remove members, manage groups or tokens, or make a group superuser', () => {
+    for (const denied of [
+      'change_user',
+      'delete_user',
+      'remove_user_from_group',
+      'add_group',
+      'change_group',
+      'delete_group',
+      'add_token',
+      'view_token',
+      'view_token_key',
+      'delete_token',
+      'enable_group_superuser'
+    ]) {
+      expect(permissions).not.toContain(`authentik_core.${denied}`);
+    }
+    expect(permissions.every((p) => p.startsWith('authentik_core.'))).toBe(true);
+  });
+  test('the account is a service account created once, holds only this role, and has a non-expiring API token from the secret', () => {
+    const account = entry(entries, 'authentik_core.user', { username: 'tak-aiinfra-service' });
+    expect(account.state).toBe('created');
+    expect(account.attrs?.type).toBe('service_account');
+    expect(account.attrs?.roles).toEqual([role.id]);
+    const token = entry(entries, 'authentik_core.token', { identifier: 'tak-aiinfra-api-token' });
+    expect(token.attrs).toMatchObject({ intent: 'api', expiring: false, key: 'token', user: account.id });
+  });
+  test('the token value comes from AUTHENTIK_BOOTSTRAP_AIINFRA_TOKEN', () => {
+    const text = fs.readFileSync(path.join(BLUEPRINT_DIR, 'tak-aiinfra-setup.yaml'), 'utf8');
+    expect(text).toContain('!Env [AUTHENTIK_BOOTSTRAP_AIINFRA_TOKEN, null]');
+  });
+});
 // --- LDAP: app passwords only for humans (tak-ldap-setup.yaml) ----------------------------------------------------
 
 describe('LDAP flow (tak-ldap-setup.yaml)', () => {

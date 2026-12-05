@@ -2,7 +2,7 @@
 
 ## Why this exists
 
-Consumer applications (TAKTeamManager, CloudTAK) originally authenticated to
+Consumer applications (TAKTeamManager, CloudTAK, and ai-infra's bot provisioner) originally authenticated to
 Authentik's REST API using the same superuser bootstrap admin token that this
 stack uses internally for its own setup automation (LDAP outpost
 provisioning). That token can create, modify, or
@@ -58,6 +58,7 @@ CloudFormation output for the consuming app's own CDK stack to import.
 |---|---|---|---|---|
 | TAKTeamManager | `tak-teammanager-setup.yaml` | `tak-teammanager-service` | `{stackName}/Authentik/TeamManager-API-Token` | `AuthentikTeamManagerTokenArn` |
 | CloudTAK | `tak-cloudtak-setup.yaml` | `tak-cloudtak-service` | `{stackName}/Authentik/CloudTAK-API-Token` | `AuthentikCloudTakTokenArn` |
+| ai-infra bot provisioner | `tak-aiinfra-setup.yaml` | `tak-aiinfra-service` | `{stackName}/Authentik/AiInfra-API-Token` | `AuthentikAiInfraTokenArn` |
 
 ## Granted permissions
 
@@ -135,6 +136,42 @@ shipped without `add_token`, which caused `createMachineUser()` to fail with
 403 — verified by calling the real endpoint with the live scoped token
 against the demo stack.
 
+### AI Infra (`AI Infra Service Role`)
+The token is read only by ai-infra's deploy-time provisioner Lambda (a CloudFormation custom resource that runs
+when the ai-infra stack deploys). The TAK-GPT bot that runs afterwards holds its own password and no Authentik
+credential. The provisioner makes five calls and the role holds one permission for each:
+| Permission | Call | Why |
+|---|---|---|
+| `authentik_core.view_user` | `GET /core/users/?username=` | Find out whether a bot's service account exists |
+| `authentik_core.add_user` | `POST /core/users/` (`type: service_account`) | Create it, once |
+| `authentik_core.reset_user_password` | `POST /core/users/{pk}/set_password/` | Set the password it generated, once |
+| `authentik_core.view_group` | `GET /core/groups/?name=` | Find the TAK groups the bot belongs in |
+| `authentik_core.add_user_to_group` | `POST /core/groups/{pk}/add_user/` | Add the account to each of them |
+Not granted: `change_user`, `delete_user`, `remove_user_from_group`, `add_group`, `change_group`, `delete_group`,
+any token permission, and anything on Applications, Providers, Outposts, Flows, Stages, Policies or
+Blueprints. The provisioner can create accounts and add members. It cannot edit or remove anything.
+Verified against the Authentik 2026.11.0 source (`authentik/core/api/users.py`, `groups.py`): creating a
+service account with `POST /core/users/` needs only `add_user` (the separate `service_account` endpoint would
+also need `add_token`, which is why the provisioner does not use it), `set_password` is guarded by
+`reset_user_password`, and `add_user` on a group by `add_user_to_group`. Adding a member to a group that grants
+superuser status additionally needs `authentik_core.enable_group_superuser`, which this role does not hold, so
+the token cannot be used to make an account an administrator through a group.
+The permissions are global: they apply to every user and group, and Authentik has no way to restrict this
+token to the groups listed in a bot configuration. Object-level permissions exist, but the groups here are
+created and renamed by TAKTeamManager, so a fixed list would go stale. The provisioner limits itself in
+code (only groups named in the bot configuration, exact name, add only, only accounts it created).
+#### Verifying the AI Infra token
+Blueprints are applied by Authentik's hourly discovery (see [BLUEPRINTS.md](BLUEPRINTS.md)), so the token works up to an
+hour after the deploy. Then run:
+```bash
+AWS_PROFILE=<profile> scripts/verify-aiinfra-token.sh <environment-stack-name> <aws-region>
+```
+The script reads the URL, the token and nothing else from the stack and Secrets Manager. Every write call has an empty
+body, so nothing changes: a held permission answers 400 and a missing one answers 403. It checks the five granted
+permissions and nine others (change, remove from group, create group, tokens, roles, flows, providers).
+`delete_user` and `delete_group` cannot be checked without deleting something. The blueprint test pins the role's exact
+permission list instead. The expected statuses come from reading the Authentik 2026.11.0 source; the first run on a
+real instance confirms them.
 ## Consuming these tokens from an application's own CDK stack
 
 The pattern mirrors how this stack's own Lambda consumes the admin token

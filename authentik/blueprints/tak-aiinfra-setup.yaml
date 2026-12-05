@@ -1,0 +1,49 @@
+version: 1
+metadata:
+  name: TAK - AiInfra Service Account Setup
+  labels:
+    blueprints.goauthentik.io/description: |
+      Creates a dedicated, least-privilege service account and API token for
+      ai-infra's deploy-time bot provisioner (a Lambda that runs on deploy; the
+      running bot never holds this token). Scoped to exactly the five calls the
+      provisioner makes: find a user by username, create a service account,
+      set its password, find a group by name, and add the account to the group.
+      Deleting or editing users, removing group members, creating or deleting
+      groups, tokens, and everything else (Applications, Providers, Outposts,
+      Flows, Stages, Policies, Blueprints) are not granted. Adding a member to
+      a group that grants superuser status additionally needs
+      authentik_core.enable_group_superuser, which this role does not hold.
+context:
+  token: !Env [AUTHENTIK_BOOTSTRAP_AIINFRA_TOKEN, null]
+entries:
+  - model: authentik_rbac.role
+    id: aiinfra-role
+    state: present
+    identifiers:
+      name: AI Infra Service Role
+    attrs:
+      permissions:
+        - authentik_core.view_user
+        - authentik_core.add_user
+        - authentik_core.reset_user_password
+        - authentik_core.view_group
+        - authentik_core.add_user_to_group
+  - model: authentik_core.user
+    state: created
+    id: aiinfra-service-account
+    identifiers:
+      username: tak-aiinfra-service
+    attrs:
+      name: TAK AI Infra Service Account
+      type: service_account
+      roles:
+        - !KeyOf aiinfra-role
+  - model: authentik_core.token
+    state: present
+    identifiers:
+      identifier: tak-aiinfra-api-token
+    attrs:
+      key: !Context token
+      user: !KeyOf aiinfra-service-account
+      intent: api
+      expiring: false
