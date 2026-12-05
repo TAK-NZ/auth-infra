@@ -79,6 +79,10 @@ export interface SecretsConfig {
      * CloudTAK scoped API token (least-privilege service account)
      */
     cloudTakApiToken: secretsmanager.ISecret;
+    /**
+     * ai-infra bot provisioner scoped API token (least-privilege service account)
+     */
+    aiInfraApiToken: secretsmanager.ISecret;
   };
 }
 

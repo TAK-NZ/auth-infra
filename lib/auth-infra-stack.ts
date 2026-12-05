@@ -267,7 +267,8 @@ export class AuthInfraStack extends cdk.Stack {
         ldapToken: secretsManager.ldapToken,
         ldapServiceUser: secretsManager.ldapServiceUser,
         teamManagerApiToken: secretsManager.teamManagerApiToken,
-        cloudTakApiToken: secretsManager.cloudTakApiToken
+        cloudTakApiToken: secretsManager.cloudTakApiToken,
+        aiInfraApiToken: secretsManager.aiInfraApiToken
       }
     };
 
@@ -532,6 +533,7 @@ export class AuthInfraStack extends cdk.Stack {
       authentikLdapServiceUserArn: secretsManager.ldapServiceUser.secretArn,
       authentikTeamManagerTokenArn: secretsManager.teamManagerApiToken.secretArn,
       authentikCloudTakTokenArn: secretsManager.cloudTakApiToken.secretArn,
+      authentikAiInfraTokenArn: secretsManager.aiInfraApiToken.secretArn,
       authentikAlbDns: authentikELB.loadBalancer.loadBalancerDnsName,
       authentikUrl: `https://${authentikCustomDomain}`,
       ldapNlbDns: ldap.loadBalancer.loadBalancerDnsName,

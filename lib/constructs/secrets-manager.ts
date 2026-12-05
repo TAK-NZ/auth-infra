@@ -68,6 +68,10 @@ export class SecretsManager extends Construct {
    * The CloudTAK scoped API token secret (least-privilege service account)
    */
   public readonly cloudTakApiToken: secretsmanager.Secret;
+  /**
+   * The ai-infra bot provisioner scoped API token secret (least-privilege service account)
+   */
+  public readonly aiInfraApiToken: secretsmanager.Secret;
 
   constructor(scope: Construct, id: string, props: SecretsManagerProps) {
     super(scope, id);
@@ -142,6 +146,16 @@ export class SecretsManager extends Construct {
       }
     });
 
+    // Create ai-infra bot provisioner scoped API token, same mechanism as above.
+    this.aiInfraApiToken = new secretsmanager.Secret(this, 'AuthentikAiInfraApiToken', {
+      description: `Authentik: AI Infra scoped API Token (least-privilege service account)`,
+      secretName: `${props.stackName}/Authentik/AiInfra-API-Token`,
+      encryptionKey: props.infrastructure.kmsKey,
+      generateSecretString: {
+        excludePunctuation: true,
+        passwordLength: 64
+      }
+    });
     // Create CloudTAK scoped API token, same mechanism as above.
     this.cloudTakApiToken = new secretsmanager.Secret(this, 'AuthentikCloudTakApiToken', {
       description: `Authentik: CloudTAK scoped API Token (least-privilege service account)`,
