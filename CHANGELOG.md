@@ -11,6 +11,7 @@
 ## Version History
 
 ### Unreleased
+- :bug: Bump `buildRevision` from 20 to 21 for dev-test and prod. The image build skips a tag that already exists, so Demo kept the `authentik-2026.11.0-tak-nz-r20` image pushed before the `tak-aiinfra-setup.yaml` blueprint merged. Without the blueprint the service account `tak-aiinfra-service` does not exist and its token is rejected with 403, so ai-infra's provisioner cannot run. Bump `buildRevision` whenever anything baked into the images changes
 - :tada: Scoped service account for ai-infra's deploy-time bot provisioner: blueprint `tak-aiinfra-setup.yaml` (role `AI Infra Service Role` with `view_user`, `add_user`, `reset_user_password`, `view_group` and `add_user_to_group`, service account `tak-aiinfra-service`, non-expiring API token), the generated secret `<stack>/Authentik/AiInfra-API-Token`, the worker variable `AUTHENTIK_BOOTSTRAP_AIINFRA_TOKEN` and the export `AuthentikAiInfraTokenArn`. Like the other scoped accounts, the blueprint is applied by Authentik's hourly discovery, not by the deploy
 - :tada: `scripts/verify-aiinfra-token.sh` checks a deployed token without changing anything: the five granted permissions work, eight others answer 403, and that every account may create a token for itself
 - :white_check_mark: Tests for the role's exact permission list and the permissions it must not hold, the account and token entries, the secret, the worker variable and the export
