@@ -1,0 +1,11 @@
+# Resource deletes that the change-set validation (scripts/github/validate-changeset.sh) lets through.
+#
+# One CloudFormation logical ID per line (as printed by the "Breaking changes detected" step), with an
+# optional comment. Without an entry here, a deploy that deletes a resource stops before it deploys.
+#
+# Add the entry in the same pull request that removes the resource, so a reviewer sees both together.
+# Keep it until the change has reached Production (the next v* tag), because Demo and Production can
+# see different deletes. Remove the entry in the PR after that release.
+#
+# Example:
+# SomeRetiredResourceAB12CD34  # removed with the retired X path, PR #123

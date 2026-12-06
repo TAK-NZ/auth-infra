@@ -1,11 +1,8 @@
 name: Build and Push Docker Images - Demo
 
+# Called by Demo Deployment, which runs on every push to main, and runnable by hand. There is no push
+# trigger of its own: it would build the same images a second time, at the same time.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'docker/**'
-      - 'cdk.json'
   workflow_call:
     inputs:
       force_rebuild:

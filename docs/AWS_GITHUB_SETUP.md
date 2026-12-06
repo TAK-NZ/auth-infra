@@ -42,26 +42,29 @@ In your AuthInfra GitHub repository, go to **Settings → Environments** and cre
 
 ## 5. Breaking Change Detection for AuthInfra
 
-### 5.1 AuthInfra-Specific Breaking Changes
+### 5.1 What is blocked
 
-**Critical resources that trigger breaking change detection:**
-- PostgreSQL database cluster replacements
-- Redis cluster replacements
-- EFS file system replacements
-- Application Load Balancer replacements
-- Secrets Manager secret deletions
+`scripts/github/validate-changeset.sh` creates a CloudFormation change set for the stack and stops the deploy if
+the change set **deletes any resource** (change action `Remove`). It runs in Demo Deployment and in Production
+Deployment, before `cdk deploy`. Resource replacements are not checked.
 
-### 5.2 Implementation
+The change set is made from the template that the deploy step uses, with the same profile, stack name, context and
+image tags. Removals of `AWS::Lambda::Version` are ignored: CDK names that resource after the function's properties,
+so a new function image or code removes one Version and adds another. A Version is an immutable snapshot and
+holds no data.
 
-AuthInfra uses the same breaking change detection system as BaseInfra:
+If CloudFormation cannot create the change set at all (for example an early validation error), the script
+prints a warning and skips the check. CloudFormation then enforces its own constraints during the deploy.
 
-1. **Stage 1 (PR Level)**: CDK diff analysis during pull requests - fast feedback
-2. **Stage 2 (Deploy Level)**: CloudFormation change set validation before demo deployment - comprehensive validation
+### 5.2 Accepting a deliberate delete
 
-### 5.3 Override Mechanism
+A delete passes only when its CloudFormation logical ID is listed in `.github/accepted-deletes.txt`. The
+failing step prints the logical IDs it blocked. Add them, with a comment, in the same pull request that
+removes the resource, so a reviewer sees both. Keep the entry until the change has reached Production (the
+next `v*` tag), because Demo and Production can see different deletes, then remove it in a later PR.
 
-See [BaseInfra's override mechanism](https://github.com/TAK-NZ/base-infra/blob/main/docs/AWS_GITHUB_SETUP.md#54-override-mechanism)
-(`[force-deploy]` in the commit message) - identical here.
+There is no override in the commit message or in a workflow input. For an emergency, deploy by hand with the
+break-glass procedure instead of the pipeline.
 
 ## 6. GitHub Actions Workflows
 
@@ -71,11 +74,9 @@ See [BaseInfra's override mechanism](https://github.com/TAK-NZ/base-infra/blob/m
 graph TD
     A[Push to main] --> B[CDK Tests]
     A --> C[Build Demo Images]
-    B --> D[Validate Prod Config]
-    D --> E[Deploy & Test]
-    C --> E
-    E --> F[Revert to Dev-Test]
-    
+    B --> D[Validate Change Set]
+    C --> D
+    D --> E[Deploy Demo]
     G[Create v* tag] --> H[CDK Tests]
     G --> I[Build Prod Images]
     H --> J[Manual Approval]
@@ -83,7 +84,7 @@ graph TD
     J --> K[Deploy Production]
 ```
 
-### 6.2 Demo Testing Workflow (`demo-deploy.yml`)
+### 6.2 Demo Deployment Workflow (`demo-deploy.yml`)
 
 **Triggers:**
 - Push to `main` branch
@@ -92,14 +93,19 @@ graph TD
 **Jobs:**
 1. **test**: Run CDK unit tests and linting
 2. **build-images**: Build Docker images for demo environment
-3. **validate-prod**: Validate production configuration (runs in parallel)
-4. **deploy-and-test**: Deploy with prod profile and run tests
-5. **revert-to-dev-test**: Always revert to dev-test configuration
+3. **deploy-demo**: Synthesize with the built image tags, validate the change set against the live Demo stack, deploy
 
 **Flow:**
 ```
-Push → [Tests + Build Images + Validate Prod] → Deploy & Test → Revert
+Push → [Tests + Build Images] → Validate change set → Deploy Demo
 ```
+
+Demo stays on the `dev-test` profile for the whole run. It is not switched to the prod profile and back.
+The prod profile is covered by the CDK unit tests, and by Production Deployment on a version tag.
+To try the prod profile on a live stack, deploy it by hand to Test.
+
+Every CDK command in this workflow uses the same flags, defined once as `CDK_CONTEXT` at the top of the file,
+plus the image flags from the "Extract Image Tags" step.
 
 ### 6.3 Production Deployment Workflow (`production-deploy.yml`)
 
@@ -120,13 +126,13 @@ Tag v* → [Tests + Build Images] → Deploy Production
 ### 6.4 Build Workflows
 
 **Demo Build (`demo-build.yml`):**
-- Triggers on push to main (docker/ or cdk.json changes)
+- Called by Demo Deployment (every push to main); it has no push trigger of its own
 - Uses organization variables for demo environment
 - Uses `dev-test` context from cdk.json
 - Pushes to demo ECR repository
 
 **Production Build (`production-build.yml`):**
-- Triggers only on version tags (`v*`)
+- Called by Production Deployment (version tags); it has no tag trigger of its own
 - Uses organization variables for production environment
 - Uses `prod` context from cdk.json
 - Pushes to production ECR repository
@@ -163,25 +169,25 @@ consolidates checkout, Node.js setup, AWS credentials, and dependency installati
 
 Test the AuthInfra setup:
 
-1. **Demo Testing:** Push to `main` branch → Should deploy demo with prod profile → Wait → Run tests → Revert to dev-test profile
+1. **Demo Deployment:** Push to `main` branch → Should run the tests, build the images, validate the change set and deploy demo with the dev-test profile
 2. **Production:** Create and push version tag (e.g., `v1.0.0`) → Should require approval → Deploy after approval
 
 ### 8.1 Deployment Flow
 
 **Main Branch Push:**
 ```
-Push to main → Tests → Demo (prod profile) → Wait → Tests → Demo (dev-test profile)
+Push to main → Tests + Build → Change set validation → Demo (dev-test profile)
 ```
 
 **Version Tag Push:**
 ```
-Tag v* → Tests → Production (prod profile) [requires approval]
+Tag v* → Tests + Build → Change set validation → Production (prod profile) [requires approval]
 ```
 
 **Benefits:**
-- Resource efficiency: Demo runs dev-test profile between deployments
-- Risk mitigation: Both profiles tested in demo before production
-- Separation: Independent workflows for demo testing vs production deployment
+- Demo is stable: it is not switched between profiles, so each push rolls the services once
+- Deletes are blocked in both environments unless a reviewed pull request accepts them
+- Separation: Independent workflows for demo and production deployment
 
 ## 9. Troubleshooting
 
@@ -217,10 +223,9 @@ identical here.
 
 ### 9.3 Breaking Change Detection
 
-AuthInfra-specific breaking changes are listed in §5.1 above. The override process
-(`[force-deploy]`) is the same as [BaseInfra's](https://github.com/TAK-NZ/base-infra/blob/main/docs/AWS_GITHUB_SETUP.md#54-override-mechanism):
-review the change and plan for downtime, add the override flag, monitor the deployment, then
-verify functionality.
+A failed "Validate Change Set" step lists the resources the deploy would delete. If the delete is intended, add the
+logical IDs to `.github/accepted-deletes.txt` in a pull request (see §5.2), review the change and plan for downtime,
+then monitor the deployment and verify functionality.
 
 ### 9.4 Dependencies on BaseInfra
 

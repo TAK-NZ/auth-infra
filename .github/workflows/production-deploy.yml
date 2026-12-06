@@ -4,12 +4,6 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
-    inputs:
-      force_deploy:
-        description: 'Force deployment without tag'
-        required: false
-        type: boolean
-        default: false
 
 permissions:
   id-token: write
@@ -59,16 +53,14 @@ jobs:
           echo "authentik-tag=$AUTHENTIK_TAG" >> $GITHUB_OUTPUT
           echo "ldap-tag=$LDAP_TAG" >> $GITHUB_OUTPUT
 
+      - name: Synthesize Production Template
+        # The change set is made from this template (cdk.out), so it has to be the one that gets
+        # deployed: same profile, stack name and image tags as the deploy step below.
+        run: npm run cdk synth -- --context envType=prod --context stackName=${{ vars.PROD_STACK_NAME }} --context adminUserEmail=${{ vars.PROD_AUTHENTIK_ADMIN_EMAIL }} --context usePreBuiltImages=true --context authentikImageTag=${{ steps.images.outputs.authentik-tag }} --context ldapImageTag=${{ steps.images.outputs.ldap-tag }}
       - name: Validate Production Change Set
-        env:
-          COMMIT_MSG: ${{ github.event.head_commit.message }}
-        run: |
-          # Check if override is requested
-          if [[ "$COMMIT_MSG" == *"[force-deploy]"* ]]; then
-            echo "🚨 Force deploy detected - skipping change set validation"
-          else
-            ./scripts/github/validate-changeset.sh TAK-${{ vars.PROD_STACK_NAME }}-AuthInfra
-          fi
+        # Blocks the deploy when a resource would be deleted, unless its logical ID is listed
+        # in .github/accepted-deletes.txt (changed through a reviewed pull request).
+        run: ./scripts/github/validate-changeset.sh TAK-${{ vars.PROD_STACK_NAME }}-AuthInfra
 
       - name: Deploy Production
         run: npm run cdk deploy -- --context envType=prod --context stackName=${{ vars.PROD_STACK_NAME }} --context adminUserEmail=${{ vars.PROD_AUTHENTIK_ADMIN_EMAIL }} --context usePreBuiltImages=true --context authentikImageTag=${{ steps.images.outputs.authentik-tag }} --context ldapImageTag=${{ steps.images.outputs.ldap-tag }} --require-approval never

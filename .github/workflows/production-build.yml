@@ -1,9 +1,8 @@
 name: Build and Push Docker Images - Production
 
+# Called by Production Deployment, which runs on version tags, and runnable by hand. There is no tag
+# trigger of its own: it would build the same images a second time, at the same time.
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_call:
     inputs:
       force_rebuild:
