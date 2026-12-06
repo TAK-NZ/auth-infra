@@ -36,6 +36,7 @@ if [ "$TEMPLATE_SIZE" -gt 51200 ]; then
     echo "📤 Template is large ($TEMPLATE_SIZE bytes), uploading to S3..."
     
     # Get CDK bootstrap bucket
+    # shellcheck disable=SC2016 # the backticks belong to the JMESPath literal
     CDK_BUCKET=$(aws cloudformation describe-stacks \
         --stack-name CDKToolkit \
         --query 'Stacks[0].Outputs[?OutputKey==`BucketName`].OutputValue' \
@@ -47,13 +48,13 @@ if [ "$TEMPLATE_SIZE" -gt 51200 ]; then
     fi
     
     # Upload template
-    TEMPLATE_KEY="changeset-validation/$(basename $TEMPLATE_FILE)"
+    TEMPLATE_KEY="changeset-validation/$(basename "$TEMPLATE_FILE")"
     aws s3 cp "$TEMPLATE_FILE" "s3://$CDK_BUCKET/$TEMPLATE_KEY"
     TEMPLATE_URL="https://s3.amazonaws.com/$CDK_BUCKET/$TEMPLATE_KEY"
     
-    TEMPLATE_PARAM="--template-url $TEMPLATE_URL"
+    TEMPLATE_ARGS=(--template-url "$TEMPLATE_URL")
 else
-    TEMPLATE_PARAM="--template-body file://$TEMPLATE_FILE"
+    TEMPLATE_ARGS=(--template-body "file://$TEMPLATE_FILE")
 fi
 
 # Create changeset
@@ -61,14 +62,14 @@ CHANGESET_NAME="github-actions-$(date +%s)"
 aws cloudformation create-change-set \
     --stack-name "$STACK_NAME" \
     --change-set-name "$CHANGESET_NAME" \
-    $TEMPLATE_PARAM \
+    "${TEMPLATE_ARGS[@]}" \
     --capabilities CAPABILITY_IAM CAPABILITY_NAMED_IAM \
     --change-set-type UPDATE
 
 # Wait for changeset creation and check status
 echo "⏳ Waiting for changeset creation..."
 STATUS=""
-for i in $(seq 1 30); do
+for _ in $(seq 1 30); do
     STATUS=$(aws cloudformation describe-change-set \
         --stack-name "$STACK_NAME" \
         --change-set-name "$CHANGESET_NAME" \
@@ -98,25 +99,36 @@ if [ "$STATUS" = "FAILED" ]; then
 fi
 
 # Get changeset details. CloudFormation names a deleted resource Action "Remove" (under ResourceChange).
+# With BLOCK_REPLACEMENTS=true, a resource that is replaced (Replacement "True") counts as well: a replacement
+# deletes the old resource, with the data it holds. It is off by default.
+# shellcheck disable=SC2016 # the backticks belong to the JMESPath literals
+if [ "${BLOCK_REPLACEMENTS:-false}" = "true" ]; then
+    CHANGE_QUERY='Changes[?ResourceChange.Action==`Remove` || ResourceChange.Replacement==`True`]'
+    # An ECS task definition is immutable: any change, including a new image tag, makes CloudFormation replace it
+    # with a new revision. That is the normal ECS deploy and not a destructive replacement.
+    IGNORED_TYPES='["AWS::Lambda::Version","AWS::ECS::TaskDefinition"]'
+else
+    CHANGE_QUERY='Changes[?ResourceChange.Action==`Remove`]'
+    IGNORED_TYPES='["AWS::Lambda::Version"]'
+fi
 CHANGES=$(aws cloudformation describe-change-set \
     --stack-name "$STACK_NAME" \
     --change-set-name "$CHANGESET_NAME" \
-    --query 'Changes[?ResourceChange.Action==`Remove`]' \
+    --query "$CHANGE_QUERY" \
     --output json)
 
 # A Lambda function that CDK publishes with currentVersion gets a new Version logical ID whenever the
 # function changes (for example a new image tag), so every such deploy removes one Version and adds
 # another. A Version is an immutable snapshot with no data, so these removals are not treated as deletes.
-IGNORED_TYPES='["AWS::Lambda::Version"]'
 IGNORED=$(echo "$CHANGES" | jq --argjson t "$IGNORED_TYPES" \
     '[.[] | select(.ResourceChange.ResourceType as $x | ($t | index($x)) != null)]')
 CHANGES=$(echo "$CHANGES" | jq --argjson t "$IGNORED_TYPES" \
     '[.[] | select(.ResourceChange.ResourceType as $x | ($t | index($x)) == null)]')
 if [ "$IGNORED" != "[]" ]; then
-    echo "ℹ  Ignored removals of resource types that are replaced on every change:"
-    echo "$IGNORED" | jq -r '.[] | "- " + .ResourceChange.LogicalResourceId + " (" + .ResourceChange.ResourceType + ")"'
+    echo "ℹ  Ignored (resource types that CDK or ECS replace on every change, with no data in them):"
+    echo "$IGNORED" | jq -r '.[] | "- " + .ResourceChange.LogicalResourceId + " (" + .ResourceChange.ResourceType + ", " + (if .ResourceChange.Action == "Remove" then "delete" else "replacement" end) + ")"'
 fi
-# A resource delete is only allowed when its logical ID is listed in
+# A resource delete (or replacement, with BLOCK_REPLACEMENTS=true) is only allowed when its logical ID is listed in
 # .github/accepted-deletes.txt (one ID per line, '#' starts a comment). The list changes
 # through a reviewed pull request, so there is no way to skip this check from a commit
 # message or a workflow input.
@@ -131,12 +143,12 @@ ALLOWED=$(echo "$CHANGES" | jq --argjson ok "$ACCEPTED" \
     '[.[] | select(.ResourceChange.LogicalResourceId as $id | ($ok | index($id)) != null)]')
 if [ "$ALLOWED" != "[]" ]; then
     echo "ℹ️  Deletes accepted in .github/accepted-deletes.txt:"
-    echo "$ALLOWED" | jq -r '.[] | "- " + .ResourceChange.LogicalResourceId + " (" + .ResourceChange.ResourceType + ")"'
+    echo "$ALLOWED" | jq -r '.[] | "- " + .ResourceChange.LogicalResourceId + " (" + .ResourceChange.ResourceType + ", " + (if .ResourceChange.Action == "Remove" then "delete" else "replacement" end) + ")"'
 fi
 # Check for breaking changes
 if [ "$BLOCKED" != "[]" ]; then
     echo "❌ Breaking changes detected:"
-    echo "$BLOCKED" | jq -r '.[] | "- " + .ResourceChange.LogicalResourceId + " (" + .ResourceChange.ResourceType + ")"'
+    echo "$BLOCKED" | jq -r '.[] | "- " + .ResourceChange.LogicalResourceId + " (" + .ResourceChange.ResourceType + ", " + (if .ResourceChange.Action == "Remove" then "delete" else "replacement" end) + ")"'
     # Clean up changeset
     aws cloudformation delete-change-set \
         --stack-name "$STACK_NAME" \
@@ -146,7 +158,7 @@ if [ "$BLOCKED" != "[]" ]; then
         aws s3 rm "s3://$CDK_BUCKET/$TEMPLATE_KEY"
     fi
     echo ""
-    echo "💡 If the delete is intended, add the logical ID to .github/accepted-deletes.txt in a pull request."
+    echo "💡 If this is intended, add the logical ID to .github/accepted-deletes.txt in a pull request."
     exit 1
 fi
 # Clean up changeset
