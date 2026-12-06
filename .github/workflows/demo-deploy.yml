@@ -1,5 +1,17 @@
-name: Demo Testing Pipeline
-
+name: Demo Deployment
+# This workflow deploys AuthInfra to the demo environment. It runs on pushes to main: tests the CDK
+# code, builds the images, validates the change set and deploys.
+#
+# Demo stays on the dev-test profile the whole time. It is never switched to the prod profile and
+# back. The prod profile is covered by the CDK unit tests and, for a real deploy, by Production
+# Deployment on a version tag. To try the prod profile on a live stack, deploy it by hand to Test.
+#
+# Every CDK command uses the same flags, defined once in CDK_CONTEXT below plus the image flags
+# from the "Extract Image Tags" step:
+#   envType=dev-test                     the profile Demo runs
+#   stackName=<DEMO_STACK_NAME>          deploy as TAK-<name>-*, not the "Dev" name baked into cdk.json
+#   adminUserEmail=<DEMO_AUTHENTIK_ADMIN_EMAIL>
+#   useS3AuthentikConfigFile=true        load the Authentik config file from S3
 on:
   push:
     branches: [main]
@@ -8,139 +20,59 @@ on:
       - '*.md'
       - '.gitignore'
   workflow_dispatch:
-
 permissions:
   id-token: write
   contents: read
-
 concurrency:
   group: demo-deploy
   cancel-in-progress: false
-
+env:
+  CDK_CONTEXT: >-
+    --context envType=dev-test
+    --context stackName=${{ vars.DEMO_STACK_NAME }}
+    --context adminUserEmail=${{ vars.DEMO_AUTHENTIK_ADMIN_EMAIL }}
+    --context useS3AuthentikConfigFile=true
 jobs:
   # Run CDK unit tests and linting
   test:
     uses: ./.github/workflows/cdk-test.yml
-
   # Build Docker images for demo environment
   build-images:
     uses: ./.github/workflows/demo-build.yml
     secrets: inherit
-
-  # Validate production configuration without deploying
-  # Runs in parallel with build-images to save time
-  validate-prod:
+  # Validate and deploy the demo environment with the built images. The change set is made from the
+  # template that gets deployed (same flags, same image tags), which is why this job runs after
+  # build-images.
+  deploy-demo:
     runs-on: ubuntu-latest
     environment: demo
-    needs: [test]
+    needs: [test, build-images]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-        
       - name: Setup CDK Environment
         uses: ./.github/actions/setup-cdk
         with:
           aws-role-arn: ${{ secrets.DEMO_AWS_ROLE_ARN }}
           aws-region: ${{ secrets.DEMO_AWS_REGION }}
           role-session-name: GitHubActions-Demo
-
-      - name: Validate CDK Synthesis (Prod Profile)
-        run: npm run cdk synth -- --context envType=prod --context stackName=${{ vars.DEMO_STACK_NAME }} --context adminUserEmail=${{ vars.DEMO_AUTHENTIK_ADMIN_EMAIL }}
-
-      - name: Validate Change Set
-        env:
-          COMMIT_MSG: ${{ github.event.head_commit.message }}
-        run: |
-          # Check if override is requested
-          if [[ "$COMMIT_MSG" == *"[force-deploy]"* ]]; then
-            echo "🚨 Force deploy detected - skipping change set validation"
-          else
-            ./scripts/github/validate-changeset.sh TAK-${{ vars.DEMO_STACK_NAME }}-AuthInfra
-          fi
-
-  # Deploy demo environment with production configuration for testing
-  # Uses built images and runs automated tests
-  deploy-and-test:
-    runs-on: ubuntu-latest
-    environment: demo
-    needs: [validate-prod, build-images]
-    outputs:
-      authentik-tag: ${{ steps.images.outputs.authentik-tag }}
-      ldap-tag: ${{ steps.images.outputs.ldap-tag }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        
-      - name: Setup CDK Environment
-        uses: ./.github/actions/setup-cdk
-        with:
-          aws-role-arn: ${{ secrets.DEMO_AWS_ROLE_ARN }}
-          aws-region: ${{ secrets.DEMO_AWS_REGION }}
-          role-session-name: GitHubActions-Demo
-
       - name: Extract Image Tags
         id: images
         run: |
           VERSION=$(jq -r '.context."dev-test".authentik.authentikVersion' cdk.json)
           BRANDING=$(jq -r '.context."dev-test".authentik.branding' cdk.json)
           REVISION=$(jq -r '.context."dev-test".authentik.buildRevision' cdk.json)
-          
           ARCH_OUT=$(./scripts/github/resolve-arch.sh dev-test)
           ARCH=$(echo "$ARCH_OUT" | sed -n 's/^arch=//p')
           ARCH_SUFFIX=$(echo "$ARCH_OUT" | sed -n 's/^suffix=//p')
           AUTHENTIK_TAG="authentik-${VERSION}-${BRANDING}-r${REVISION}${ARCH_SUFFIX}"
           LDAP_TAG="ldap-${VERSION}-r${REVISION}${ARCH_SUFFIX}"
-          
-          echo "authentik-tag=$AUTHENTIK_TAG" >> $GITHUB_OUTPUT
-          echo "ldap-tag=$LDAP_TAG" >> $GITHUB_OUTPUT
-          echo "cpu-architecture=$ARCH" >> $GITHUB_OUTPUT
-
-      - name: Configure Database Context
-        id: db-config
-        env:
-          COMMIT_MSG: ${{ github.event.head_commit.message }}
-        run: |
-          if [[ "$COMMIT_MSG" != *"[use-prod-db]"* ]]; then
-            echo "🔄 Using dev-test database settings for faster deployment"
-            echo "db-context=--context instanceClass=db.t4g.large --context instanceCount=1 --context enablePerformanceInsights=false --context monitoringInterval=0 --context backupRetentionDays=7 --context deleteProtection=false --context nodeType=cache.t3.micro --context numCacheNodes=1" >> $GITHUB_OUTPUT
-          else
-            echo "🚀 Using production database settings"
-            echo "db-context=" >> $GITHUB_OUTPUT
-          fi
-
-      - name: Deploy Demo with Prod Profile
-        run: npm run cdk deploy -- --context envType=prod --context stackName=${{ vars.DEMO_STACK_NAME }} --context adminUserEmail=${{ vars.DEMO_AUTHENTIK_ADMIN_EMAIL }} --context useS3AuthentikConfigFile=true --context usePreBuiltImages=true --context authentikImageTag=${{ steps.images.outputs.authentik-tag }} --context ldapImageTag=${{ steps.images.outputs.ldap-tag }} --context cpuArchitecture=${{ steps.images.outputs.cpu-architecture }} ${{ steps.db-config.outputs.db-context }} --require-approval never
-
-      - name: Wait for Testing Period
-        run: sleep ${{ vars.DEMO_TEST_DURATION || '300' }}
-
-      - name: Run Automated Tests
-        run: |
-          echo "Placeholder for automated tests"
-          # TODO: Add health checks and integration tests
-          # Health check URL should be retrieved from BaseInfra stack outputs
-          # curl -f https://$(aws cloudformation describe-stacks --stack-name TAK-${{ vars.DEMO_STACK_NAME }}-BaseInfra --query 'Stacks[0].Outputs[?OutputKey==`DomainNameOutput`].OutputValue' --output text)/health || exit 1
-
-  # Always revert demo environment back to dev-test configuration
-  # Ensures demo environment is left in a consistent state regardless of test results
-  revert-to-dev-test:
-    runs-on: ubuntu-latest
-    environment: demo
-    needs: [deploy-and-test]
-    if: always()
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        
-      - name: Setup CDK Environment
-        uses: ./.github/actions/setup-cdk
-        with:
-          aws-role-arn: ${{ secrets.DEMO_AWS_ROLE_ARN }}
-          aws-region: ${{ secrets.DEMO_AWS_REGION }}
-          role-session-name: GitHubActions-Demo
-
-      - name: Validate CDK Synthesis (Dev-Test Profile)
-        run: npm run cdk synth -- --context envType=dev-test --context stackName=${{ vars.DEMO_STACK_NAME }} --context adminUserEmail=${{ vars.DEMO_AUTHENTIK_ADMIN_EMAIL }}
-
-      - name: Revert Demo to Dev-Test Profile
-        run: npm run cdk deploy -- --context envType=dev-test --context stackName=${{ vars.DEMO_STACK_NAME }} --context adminUserEmail=${{ vars.DEMO_AUTHENTIK_ADMIN_EMAIL }} --context useS3AuthentikConfigFile=true --context usePreBuiltImages=true --context authentikImageTag=${{ needs.deploy-and-test.outputs.authentik-tag }} --context ldapImageTag=${{ needs.deploy-and-test.outputs.ldap-tag }} --require-approval never
+          echo "cdk-context=--context usePreBuiltImages=true --context authentikImageTag=$AUTHENTIK_TAG --context ldapImageTag=$LDAP_TAG --context cpuArchitecture=$ARCH" >> $GITHUB_OUTPUT
+      - name: Validate CDK Synthesis
+        run: npm run cdk synth -- $CDK_CONTEXT ${{ steps.images.outputs.cdk-context }}
+      - name: Validate Change Set
+        # Blocks the deploy when a resource would be deleted, unless its logical ID is listed
+        # in .github/accepted-deletes.txt (changed through a reviewed pull request).
+        run: ./scripts/github/validate-changeset.sh TAK-${{ vars.DEMO_STACK_NAME }}-AuthInfra
+      - name: Deploy Demo
+        run: npm run cdk deploy -- $CDK_CONTEXT ${{ steps.images.outputs.cdk-context }} --require-approval never

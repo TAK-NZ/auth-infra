@@ -11,6 +11,14 @@
 ## Version History
 
 ### Unreleased
+- :rocket: Replace the Demo Testing Pipeline with a plain Demo Deployment. Demo stays on the `dev-test` profile and is no longer switched to the prod profile and back on every push to main. Removes the revert step, the `DEMO_TEST_DURATION` wait, the `[use-prod-db]` commit switch and the placeholder test
+- :bug: Fix the change-set validation, which never ran: creating the change set failed with a validation error and the script still printed "No resource replacements detected". `validate-changeset.sh` now takes the template that `cdk synth` wrote, blocks any resource delete (change action `Remove`), and ignores removals of `AWS::Lambda::Version`
+- :tada: Add `.github/accepted-deletes.txt`. A delete passes only when its logical ID is listed there, through a reviewed pull request
+- :rocket: Remove the `[force-deploy]` commit message override and the unused `force_deploy` dispatch input. No commit message is interpolated into a shell command any more
+- :rocket: Remove `scripts/github/check-breaking-changes.sh` and its workflow step, which compared against no deployed stack in CI
+- :rocket: Production Deployment synthesizes the prod template with the deploy flags before validating the change set
+- :rocket: Stop running the CDK tests and the Demo and Production image builds on every push or tag as their own workflows. They still run on pull requests and inside the deployment workflows
+- :pencil2: Update `docs/AWS_GITHUB_SETUP.md` sections 5, 6, 8 and 9.3
 - :bug: Bump `buildRevision` from 20 to 21 for dev-test and prod. The image build skips a tag that already exists, so Demo kept the `authentik-2026.11.0-tak-nz-r20` image pushed before the `tak-aiinfra-setup.yaml` blueprint merged. Without the blueprint the service account `tak-aiinfra-service` does not exist and its token is rejected with 403, so ai-infra's provisioner cannot run. Bump `buildRevision` whenever anything baked into the images changes
 - :tada: Scoped service account for ai-infra's deploy-time bot provisioner: blueprint `tak-aiinfra-setup.yaml` (role `AI Infra Service Role` with `view_user`, `add_user`, `reset_user_password`, `view_group` and `add_user_to_group`, service account `tak-aiinfra-service`, non-expiring API token), the generated secret `<stack>/Authentik/AiInfra-API-Token`, the worker variable `AUTHENTIK_BOOTSTRAP_AIINFRA_TOKEN` and the export `AuthentikAiInfraTokenArn`. Like the other scoped accounts, the blueprint is applied by Authentik's hourly discovery, not by the deploy
 - :tada: `scripts/verify-aiinfra-token.sh` checks a deployed token without changing anything: the five granted permissions work, eight others answer 403, and that every account may create a token for itself

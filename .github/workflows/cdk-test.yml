@@ -1,14 +1,12 @@
 name: Test CDK code
 
-# This workflow is triggered on pushes and pull requests to the main branch.
-# It can also be triggered manually.
+# This workflow is triggered on pull requests to the main branch.
+# It can also be triggered manually, and it is called by Demo Deployment and Production Deployment.
+# There is no push trigger: every push to main runs Demo Deployment, which calls this workflow.
 # It runs tests on the CDK code to ensure that it is functioning correctly.
 # The workflow will not run for draft pull requests.
 
 on:
-  push:
-    branches:
-      - main
   pull_request:
     branches:
       - main
@@ -46,15 +44,6 @@ jobs:
 
       - name: TypeScript compilation check
         run: npx tsc --noEmit --skipLibCheck
-
-      - name: Check for Breaking Changes
-        run: |
-          # Check if override is requested
-          OVERRIDE="false"
-          if [[ "${{ github.event.head_commit.message }}" == *"[force-deploy]"* ]]; then
-            OVERRIDE="true"
-          fi
-          ./scripts/github/check-breaking-changes.sh auth prod $OVERRIDE
 
       - name: Run tests with coverage report
         run: npm run test:coverage
