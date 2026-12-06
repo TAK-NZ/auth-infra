@@ -11,11 +11,12 @@
 ## Version History
 
 ### Unreleased
+- :pencil2: Remove `DEMO_TEST_DURATION`, which no longer exists, from `docs/AWS_GITHUB_SETUP.md`, and reword the notes on the change-set check, the override and the emergency path in section 5 and the changelog entries for the Demo Deployment change
 - :rocket: Replace the Demo Testing Pipeline with a plain Demo Deployment. Demo stays on the `dev-test` profile and is no longer switched to the prod profile and back on every push to main. Removes the revert step, the `DEMO_TEST_DURATION` wait, the `[use-prod-db]` commit switch and the placeholder test
-- :bug: Fix the change-set validation, which never ran: creating the change set failed with a validation error and the script still printed "No resource replacements detected". `validate-changeset.sh` now takes the template that `cdk synth` wrote, blocks any resource delete (change action `Remove`), and ignores removals of `AWS::Lambda::Version`
+- :rocket: Rebuild the change-set validation. `validate-changeset.sh` now takes the template that `cdk synth` wrote, blocks any resource delete (change action `Remove`), and ignores removals of `AWS::Lambda::Version`
 - :tada: Add `.github/accepted-deletes.txt`. A delete passes only when its logical ID is listed there, through a reviewed pull request
-- :rocket: Remove the `[force-deploy]` commit message override and the unused `force_deploy` dispatch input. No commit message is interpolated into a shell command any more
-- :rocket: Remove `scripts/github/check-breaking-changes.sh` and its workflow step, which compared against no deployed stack in CI
+- :rocket: Remove the `[force-deploy]` commit message override and the `force_deploy` dispatch input. The deploy workflows no longer read the commit message
+- :rocket: Remove `scripts/github/check-breaking-changes.sh` and its workflow step. The change-set check replaces it
 - :rocket: Production Deployment synthesizes the prod template with the deploy flags before validating the change set
 - :rocket: Stop running the CDK tests and the Demo and Production image builds on every push or tag as their own workflows. They still run on pull requests and inside the deployment workflows
 - :pencil2: Update `docs/AWS_GITHUB_SETUP.md` sections 5, 6, 8 and 9.3
