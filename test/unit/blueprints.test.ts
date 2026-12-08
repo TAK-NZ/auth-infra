@@ -890,3 +890,92 @@ describe('identification stages and account enumeration', () => {
     expect(stage.attrs?.show_matched_user).toBe(false);
   });
 });
+// --- Service roles, all blueprints ---------------------------------------------------------------------------------
+// A few Authentik vulnerabilities need view access to property mappings, expression policies or source
+// connections, and an account that can edit blueprints, prompts, CAPTCHA stages, settings or RBAC can change how
+// authentik decides. No service account of this stack needs any of that, so a role that gets one fails this test
+// and the change has to be argued in the pull request.
+describe('service roles (every blueprint)', () => {
+  const all = fs
+    .readdirSync(BLUEPRINT_DIR)
+    .filter((f) => f.endsWith('.yaml'))
+    .flatMap((file) => loadBlueprint(file).entries.map((e) => ({ file, e })));
+  const roles = all.filter(({ e }) => e.model === 'authentik_rbac.role');
+  const SENSITIVE =
+    /propertymapping|scopemapping|expressionpolicy|sourceconnection|prompt|captchastage|blueprintinstance|impersonate|enable_group_superuser|_system_settings|authentik_rbac\.|authentik_policies|authentik_flows\.|authentik_stages_(?!authenticator_)|authentik_providers|authentik_sources|authentik_outposts|authentik_brands|authentik_tenants/;
+  test('the roles are the known ones, so a new role is a reviewed change', () => {
+    expect(roles.map(({ e }) => e.identifiers?.name).sort()).toEqual([
+      'AI Infra Service Role',
+      'CloudTAK Service Role',
+      'TAKTeamManager Service Role'
+    ]);
+  });
+  test.each(roles.map(({ file, e }) => [e.identifiers?.name as string, file, e.attrs?.permissions as string[]]))(
+    '%s (%s) holds nothing that edits how authentik decides, or that reads mappings, expressions and sources',
+    (_name, _file, permissions) => {
+      expect(permissions.filter((p) => SENSITIVE.test(p))).toEqual([]);
+      // global permissions only, written as <app>.<codename>
+      for (const p of permissions) {
+        expect(p).toMatch(/^[a-z_]+\.[a-z_]+$/);
+      }
+    }
+  );
+  test('no group made by a blueprint grants superuser rights', () => {
+    for (const { e } of all.filter(({ e }) => e.model === 'authentik_core.group')) {
+      expect(e.attrs?.is_superuser).not.toBe(true);
+    }
+  });
+  test('every service account is a service account with a role of its own and no group', () => {
+    const accounts = all.filter(({ e }) => e.model === 'authentik_core.user' && e.attrs?.type === 'service_account' && e.attrs?.roles);
+    expect(accounts.length).toBeGreaterThanOrEqual(3);
+    for (const { e } of accounts) {
+      expect(e.attrs?.is_superuser).not.toBe(true);
+      expect(e.attrs?.groups).toBeUndefined();
+      expect((e.attrs?.roles as unknown[]).length).toBe(1);
+    }
+  });
+});
+// --- Flows that anybody can open ------------------------------------------------------------------------------------
+// /if/flow/<slug>/ is reachable for every flow, linked from the login page or not.
+describe('flows that an anonymous visitor can open (tak-flows.yaml, tak-ldap-setup.yaml)', () => {
+  const flows = loadBlueprint('tak-flows.yaml').entries;
+  const stageModel = (b: Entry) => (b.identifiers?.stage as unknown[])[0] as string;
+  const flowEntry = (slug: string) => entry(flows, 'authentik_flows.flow', { slug });
+  test('the request access flow only redirects: it cannot create a user', () => {
+    expect(flowEntry('tak-enrollment').attrs?.authentication).toBe('none');
+    const bindings = flows.filter(
+      (e) => e.model === 'authentik_flows.flowstagebinding' && e.state !== 'absent' && flowSlug(e) === 'tak-enrollment'
+    );
+    expect(bindings.length).toBeGreaterThan(0);
+    expect(bindings.map(stageModel)).toEqual(bindings.map(() => 'authentik_stages_redirect.redirectstage'));
+  });
+  test('the password change and user settings flows need a signed-in user', () => {
+    for (const slug of ['tak-change-password', 'tak-user-settings']) {
+      expect(flowEntry(slug).attrs?.authentication).toBe('require_authenticated');
+    }
+  });
+  test('the recovery flow needs a signed-out user, and the LDAP flow only answers the outpost', () => {
+    expect(flowEntry('tak-recovery-flow').attrs?.authentication).toBe('require_unauthenticated');
+    const ldap = loadBlueprint('tak-ldap-setup.yaml').entries;
+    const flow = entry(ldap, 'authentik_flows.flow', { slug: 'tak-ldap-authentication-flow' });
+    expect(flow.attrs?.authentication).toBe('require_outpost');
+  });
+  test.each(['tak-auth', 'tak-passkey'])('%s ends with the login stage, and no stage after it', (slug) => {
+    const list = bindingsOf(flows, slug);
+    expect(list[list.length - 1].stage).toBe('tak-authentication-login');
+    expect(list.filter((b) => b.stage === 'tak-authentication-login')).toHaveLength(1);
+  });
+  test('the passkey flow identifies a user only through a passkey: it has no identification or password stage', () => {
+    const list = bindingsOf(flows, 'tak-passkey');
+    expect(list[0].stage).toBe('tak-authentication-webauthn');
+    const validate = entry(flows, 'authentik_stages_authenticator_validate.authenticatorvalidatestage', {
+      name: 'tak-authentication-webauthn'
+    });
+    expect(validate.attrs?.device_classes).toEqual(['webauthn']);
+    expect(validate.attrs?.webauthn_user_verification).toBe('required');
+    const kinds = flows
+      .filter((e) => e.model === 'authentik_flows.flowstagebinding' && e.state !== 'absent' && flowSlug(e) === 'tak-passkey')
+      .map(stageModel);
+    expect(kinds.filter((k) => /identification|password|user_write/.test(k))).toEqual([]);
+  });
+});
