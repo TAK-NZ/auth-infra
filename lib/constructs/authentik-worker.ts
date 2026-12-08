@@ -19,6 +19,7 @@ import {
   RemovalPolicy
 } from 'aws-cdk-lib';
 import type { ContextEnvironmentConfig } from '../stack-config';
+import { databaseTlsEnvironment } from '../utils/database-tls';
 import { resolveCpuArchitecture, toRuntimePlatform, toAssetPlatform } from '../utils/cpu-architecture';
 import type { 
   InfrastructureConfig, 
@@ -275,7 +276,7 @@ export class AuthentikWorker extends Construct {
       command: ['worker'], // Worker command
       environment: {
         AUTHENTIK_POSTGRESQL__HOST: props.application.database.hostname,
-        AUTHENTIK_POSTGRESQL__SSLMODE: 'require',
+        ...databaseTlsEnvironment(props.contextConfig.database?.tlsMode),
         // Enable persistent DB connections to avoid a full connect/TLS handshake per request.
         // See https://docs.goauthentik.io/install-config/configuration/#connection-management
         AUTHENTIK_POSTGRESQL__CONN_MAX_AGE: '300',

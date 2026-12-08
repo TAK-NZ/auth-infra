@@ -1,5 +1,12 @@
 ARG AUTHENTIK_VERSION=2026.11.0
+# The RDS CA bundle, for AUTHENTIK_POSTGRESQL__SSLMODE=verify-full (see docs/ARCHITECTURE.md). It holds the CAs of every
+# AWS region, so it does not depend on where the image runs. The build stops when the download is not a bundle.
+# --platform=$BUILDPLATFORM: the download runs on the machine that builds. The workflows build the arm64 image on an
+# x86 runner without emulation, and this is the only RUN step.
+FROM --platform=$BUILDPLATFORM ghcr.io/goauthentik/server:${AUTHENTIK_VERSION} AS rds-ca
+RUN python3 -c "import urllib.request,sys; d=urllib.request.urlopen('https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem',timeout=60).read().decode(); n=d.count('BEGIN CERTIFICATE'); sys.exit('RDS CA bundle looks wrong: %d certificates' % n) if n<10 else open('/tmp/rds-global-bundle.pem','w').write(d)"
 FROM ghcr.io/goauthentik/server:${AUTHENTIK_VERSION}
+COPY --from=rds-ca /tmp/rds-global-bundle.pem /etc/rds/global-bundle.pem
 LABEL org.opencontainers.image.source=https://github.com/tak-nz/auth-infra-server
 LABEL org.opencontainers.image.description="Authentik server for TAK server auth via LDAP"
 LABEL org.opencontainers.image.licenses=MIT

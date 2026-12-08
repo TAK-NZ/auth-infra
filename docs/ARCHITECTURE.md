@@ -62,7 +62,8 @@ The TAK Authentication Infrastructure provides centralized authentication and au
 - **Purpose**: Primary data store for Authentik configuration and user data
 - **Configuration**: Multi-AZ cluster for high availability
 - **Backup**: Automated backups with point-in-time recovery
-- **Encryption**: Encrypted at rest using AWS KMS
+- **Encryption**: Encrypted at rest using AWS KMS. In transit, the cluster parameter group sets `rds.force_ssl=1`, so a connection without TLS is refused
+- **Certificate check**: the Authentik server and worker connect with `sslmode=verify-full` and `sslrootcert=/etc/rds/global-bundle.pem`. The server image downloads the RDS CA bundle (the root CAs of every AWS region) at build time from `truststore.pki.rds.amazonaws.com` and fails the build when the download is not a bundle. The cluster and reader endpoints are in the instance certificate, and read replicas copy the main connection options. A bundle that lacks the CA of the cluster, or an image without the file, shows as `PostgreSQL connection failed, retrying... certificate verify failed` and the task never becomes healthy. To roll back without a code change, deploy with `-c databaseTlsMode=require` (`database.tlsMode`). Rebuilding the image (a `buildRevision` bump) refreshes the bundle
 
 #### 2. ElastiCache Redis
 - **Purpose**: Session storage and caching

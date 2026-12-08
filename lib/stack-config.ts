@@ -23,6 +23,13 @@ export interface ContextEnvironmentConfig {
     backupRetentionDays: number;
     deleteProtection: boolean;
     enableCloudWatchLogs?: boolean;
+    /**
+     * How Authentik checks the database's TLS certificate (AUTHENTIK_POSTGRESQL__SSLMODE). `verify-full`, the
+     * default, checks the certificate against the RDS CA bundle that the server image carries and checks the
+     * host name. `require` only encrypts. Use `require` to roll back: an image built before the bundle was added
+     * does not have the file, and `verify-full` would fail to start with it.
+     */
+    tlsMode?: 'verify-full' | 'require';
   };
 
   ecs: {

@@ -165,6 +165,7 @@ Use CDK's built-in `--context` flag with **flat parameter names** to override an
 | `backupRetentionDays` | Backup retention period (days) | `7` | `30` |
 | `deleteProtection` | Enable deletion protection | `false` | `true` |
 | `enableCloudWatchLogs` | Enable CloudWatch logs for database | `false` | `false` |
+| `tlsMode` | How Authentik checks the database certificate (`AUTHENTIK_POSTGRESQL__SSLMODE`): `verify-full` checks the chain against the RDS CA bundle in the server image and the host name; `require` only encrypts (rollback). Override: `-c databaseTlsMode=require` | `verify-full` | `verify-full` |
 
 ### **Redis Configuration**
 | Parameter | Description | dev-test | prod |
