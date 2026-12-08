@@ -13,5 +13,6 @@ export function authentikTenantSettings(
   if (config.impersonationRequireReason !== undefined) body.impersonation_require_reason = config.impersonationRequireReason;
   if (config.eventRetentionDays !== undefined) body.event_retention = `days=${config.eventRetentionDays}`;
   if (config.gdprCompliance !== undefined) body.gdpr_compliance = config.gdprCompliance;
+  if (config.avatars !== undefined) body.avatars = config.avatars;
   return Object.keys(body).length > 0 ? body : undefined;
 }

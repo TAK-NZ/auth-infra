@@ -236,13 +236,16 @@ describe('ConfigValidator', () => {
     const withTenant = (tenantSettings: unknown) =>
       ({ ...MOCK_CONFIGS.DEV_TEST, authentik: { ...MOCK_CONFIGS.DEV_TEST.authentik, tenantSettings } }) as any;
     test('accepts none, an empty block and a full one', () => {
-      for (const value of [undefined, {}, { impersonation: false, impersonationRequireReason: true, eventRetentionDays: 730, gdprCompliance: true }]) {
+      for (const value of [undefined, {}, { impersonation: false, impersonationRequireReason: true, eventRetentionDays: 730, gdprCompliance: true, avatars: 'attributes.avatar,initials' }, { avatars: 'none' }]) {
         expect(() => ConfigValidator.validateEnvironmentConfig(withTenant(value), 'dev-test')).not.toThrow();
       }
     });
     test.each([
       [{ impersonation: 'no' }, 'authentik.tenantSettings.impersonation'],
       [{ gdprCompliance: 1 }, 'authentik.tenantSettings.gdprCompliance'],
+      [{ avatars: 'identicon' }, 'authentik.tenantSettings.avatars'],
+      [{ avatars: 'gravatar,' }, 'authentik.tenantSettings.avatars'],
+      [{ avatars: 'https://example.com/{email}' }, 'authentik.tenantSettings.avatars'],
       [{ eventRetentionDays: 0 }, 'authentik.tenantSettings.eventRetentionDays'],
       [{ eventRetentionDays: 36500 }, 'authentik.tenantSettings.eventRetentionDays'],
       [{ eventRetentionDays: 1.5 }, 'authentik.tenantSettings.eventRetentionDays']
