@@ -62,7 +62,8 @@
         "tenantSettings": {
           "impersonation": false,
           "eventRetentionDays": 365,
-          "gdprCompliance": false
+          "gdprCompliance": false,
+          "avatars": "initials"
         },
         "ipLock": {
           "enabled": false,
@@ -136,7 +137,8 @@
         "tenantSettings": {
           "impersonation": false,
           "eventRetentionDays": 365,
-          "gdprCompliance": false
+          "gdprCompliance": false,
+          "avatars": "initials"
         },
         "ipLock": {
           "enabled": false,
