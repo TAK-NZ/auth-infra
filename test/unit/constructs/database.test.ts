@@ -200,4 +200,26 @@ describe('Database Construct', () => {
 
     expect(database.cluster).toBeDefined();
   });
+  test.each(['16.4', '17.4', '18.4'])('the parameter group refuses connections without TLS on engine %s', (engineVersion) => {
+    const config: ContextEnvironmentConfig = {
+      stackName: 'Test',
+      database: { instanceClass: 'db.t3.medium', instanceCount: 1, allocatedStorage: 20, maxAllocatedStorage: 100, enablePerformanceInsights: false, monitoringInterval: 0, backupRetentionDays: 7, deleteProtection: false, engineVersion },
+      ecs: { server: { taskCpu: 512, taskMemory: 1024 }, worker: { taskCpu: 256, taskMemory: 512 }, ldap: { taskCpu: 256, taskMemory: 512 }, desiredCount: 1, enableDetailedLogging: true },
+      authentik: { hostname: 'auth', adminUserEmail: 'admin@test.com', ldapHostname: 'ldap', ldapBaseDn: 'dc=test,dc=com', branding: 'tak-nz', authentikVersion: '2025.6.2', buildRevision: 1 },
+      ecr: { imageRetentionCount: 5, scanOnPush: false },
+      general: { removalPolicy: 'DESTROY', enableDetailedLogging: true, enableContainerInsights: false }
+    };
+    new Database(stack, 'ForceSslDB', {
+      environment: 'dev-test',
+      stackName: 'TestStack',
+      contextConfig: config,
+      infrastructure: infrastructureConfig,
+      securityGroups
+    });
+    const groups = Object.values(Template.fromStack(stack).findResources('AWS::RDS::DBClusterParameterGroup')) as any[];
+    expect(groups.length).toBeGreaterThan(0);
+    for (const group of groups) {
+      expect(group.Properties.Parameters['rds.force_ssl']).toBe('1');
+    }
+  });
 });

@@ -87,6 +87,10 @@ export class ConfigValidator {
           throw new Error(`authentik.tenantSettings.${key} must be true or false`);
         }
       }
+      const avatarMode = '(none|initials|gravatar|attributes\\.[A-Za-z0-9_.-]+)';
+      if (tenant.avatars !== undefined && !new RegExp(`^${avatarMode}(,${avatarMode})*$`).test(tenant.avatars)) {
+        throw new Error('authentik.tenantSettings.avatars must be a comma separated list of none, initials, gravatar or attributes.<path>');
+      }
       const days = tenant.eventRetentionDays;
       if (days !== undefined && (!Number.isInteger(days) || days < 1 || days > 3650)) {
         throw new Error('authentik.tenantSettings.eventRetentionDays must be an integer between 1 and 3650');

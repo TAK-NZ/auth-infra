@@ -101,6 +101,12 @@ export interface ContextEnvironmentConfig {
       eventRetentionDays?: number;
       /** Delete a user's events together with the user. Authentik's default is true. */
       gdprCompliance?: boolean;
+      /**
+       * Where avatars come from: `none`, `initials` (drawn by Authentik, nothing leaves the instance), `gravatar`
+       * (sends a hash of each user's email address to gravatar.com) or `attributes.<path>`, as a comma separated
+       * list that is tried in order. Authentik's default is `gravatar,initials`.
+       */
+      avatars?: string;
     };
     useS3AuthentikConfigFile?: boolean;
     /**

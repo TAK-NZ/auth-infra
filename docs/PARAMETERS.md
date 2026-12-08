@@ -203,8 +203,9 @@ Use CDK's built-in `--context` flag with **flat parameter names** to override an
 | `ipLock.windowSeconds` | How long a failure counts (`AUTHENTIK_REPUTATION__EXPIRY`), 60 to 86400. Applied whenever the `ipLock` block exists, enabled or not | `900` | `900` |
 | `tenantSettings.impersonation` | Let an administrator act as another user. Set on every deployment through the admin settings API (blueprints cannot manage it). Left out: not touched. Override: `-c impersonation=true` | `false` | `false` |
 | `tenantSettings.impersonationRequireReason` | Ask for a reason when impersonating (Authentik's default is `true`). Left out: not touched. Override: `-c impersonationRequireReason=false` | not set | not set |
-| `tenantSettings.eventRetentionDays` | How many days Authentik keeps an event, 1 to 3650 (Authentik's default is 365). It is stamped on an event when it is written, so a change only affects new events. Left out: not touched. Override: `-c eventRetentionDays=730` | not set | not set |
-| `tenantSettings.gdprCompliance` | Delete a user's events together with the user (Authentik's default is `true`). Left out: not touched. Override: `-c gdprCompliance=false` | not set | not set |
+| `tenantSettings.eventRetentionDays` | How many days Authentik keeps an event, 1 to 3650. 365 matches the 12 months that NZISM 16.6.13 [2031] expects. It is stamped on an event when it is written, so a change only affects events recorded afterwards, and raising it later does not bring back expired ones. Left out: not touched. Override: `-c eventRetentionDays=90` | `365` | `365` |
+| `tenantSettings.gdprCompliance` | Delete a user's events together with the user (Authentik's default is `true`). `false` keeps the audit trail of a deleted user for the retention period, including their username, email and IP addresses. Left out: not touched. Override: `-c gdprCompliance=true` | `false` | `false` |
+| `tenantSettings.avatars` | Where avatars come from, a comma separated list tried in order: `none`, `initials` (drawn by Authentik, nothing leaves the instance), `gravatar` (sends a hash of each user's email address to gravatar.com) or `attributes.<path>`. Authentik's default is `gravatar,initials`. Left out: not touched. Override: `-c avatars=none` | `initials` | `initials` |
 
 ### **ECR Configuration**
 | Parameter | Description | dev-test | prod |

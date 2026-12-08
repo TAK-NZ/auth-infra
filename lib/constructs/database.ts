@@ -137,6 +137,9 @@ export class Database extends Construct {
       }),
       description: `${id} cluster parameter group`,
       parameters: {
+        // Refuse a connection that is not TLS. Aurora PostgreSQL 17 and 18 default to 1, earlier majors to 0,
+        // so it is set here and does not depend on the engine version in cdk.json.
+        'rds.force_ssl': '1',
         'shared_preload_libraries': 'pg_stat_statements',
         'log_statement': 'all',
         'log_min_duration_statement': '1000',
