@@ -60,7 +60,9 @@
         "authentikVersion": "2026.11.0",
         "buildRevision": 22,
         "tenantSettings": {
-          "impersonation": false
+          "impersonation": false,
+          "eventRetentionDays": 365,
+          "gdprCompliance": false
         },
         "ipLock": {
           "enabled": false,
@@ -132,7 +134,9 @@
         "authentikVersion": "2026.11.0",
         "buildRevision": 22,
         "tenantSettings": {
-          "impersonation": false
+          "impersonation": false,
+          "eventRetentionDays": 365,
+          "gdprCompliance": false
         },
         "ipLock": {
           "enabled": false,

@@ -131,10 +131,15 @@ describe('tenant settings given to the deploy Lambda', () => {
   test('nothing is sent when none are configured', () => {
     expect(tenantSettings({ tenantSettings: undefined })).toEqual({});
   });
-  test('impersonation is switched off in the shipped configuration for both profiles', () => {
+  test('the shipped configuration for both profiles: impersonation off, 12 months of events, events kept after a user is deleted', () => {
     const cdk = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../../cdk.json'), 'utf8'));
-    expect(cdk.context['dev-test'].authentik.tenantSettings.impersonation).toBe(false);
-    expect(cdk.context['prod'].authentik.tenantSettings.impersonation).toBe(false);
+    for (const profile of ['dev-test', 'prod']) {
+      expect(cdk.context[profile].authentik.tenantSettings).toEqual({
+        impersonation: false,
+        eventRetentionDays: 365,
+        gdprCompliance: false
+      });
+    }
   });
   test('the configured values use the names of the settings API', () => {
     expect(
