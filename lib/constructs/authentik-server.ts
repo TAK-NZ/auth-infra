@@ -288,6 +288,9 @@ export class AuthentikServer extends Construct {
           AUTHENTIK_POSTGRESQL__READ_REPLICAS__0__PORT: '5432',
         }),
         AUTHENTIK_DISABLE_STARTUP_ANALYTICS: 'true',
+        // No proxy provider runs on this instance: the LDAP outpost is standalone. The embedded outpost
+        // (it serves proxy providers from inside the server) would only add an unused listener.
+        AUTHENTIK_OUTPOSTS__DISABLE_EMBEDDED_OUTPOST: 'true',
         // External URL of this instance, scheme and host only (no path, no trailing slash).
         // Bootstrap-only: Authentik copies this into the 'Base URL' system setting on first
         // start if that setting is still empty, and never overwrites an operator-set value.

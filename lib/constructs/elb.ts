@@ -109,6 +109,13 @@ export class Elb extends Construct {
       })
     });
 
+    // Response headers added by the load balancer to every response (it overwrites a value the target sets).
+    // HSTS without includeSubDomains: other hosts under the zone belong to other stacks. No Content-Security-Policy
+    // here: it would replace the stricter one that Authentik sets on user-uploaded files under /media.
+    (this.httpsListener.node.defaultChild as elbv2.CfnListener).listenerAttributes = [
+      { key: 'routing.http.response.strict_transport_security.header_value', value: 'max-age=31536000' },
+      { key: 'routing.http.response.x_content_type_options.header_value', value: 'nosniff' }
+    ];
     // Block DyePack scanner
     this.httpsListener.addAction('BlockScanner', {
       priority: 1,

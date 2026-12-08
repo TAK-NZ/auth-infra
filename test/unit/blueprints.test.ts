@@ -849,6 +849,14 @@ describe('web login session (tak-flows.yaml)', () => {
     expect(login.attrs?.remember_me_offset).toBe('seconds=0');
   });
 
+  test('a new login ends the same user\'s other web sessions, and the LDAP login stages do not', () => {
+    expect(login.attrs?.terminate_other_sessions).toBe(true);
+    const ldap = loadBlueprint('tak-ldap-setup.yaml').entries;
+    for (const name of ['ldap-authentication-login', 'tak-ldap-login-bind-service']) {
+      const stage = entry(ldap, 'authentik_stages_user_login.userloginstage', { name });
+      expect(stage.attrs?.terminate_other_sessions).not.toBe(true);
+    }
+  });
   test('no rule reads the known-device flag, so dropping the cookie changes no decision', () => {
     for (const file of fs.readdirSync(BLUEPRINT_DIR).filter((f) => f.endsWith('.yaml'))) {
       expect(fs.readFileSync(path.join(BLUEPRINT_DIR, file), 'utf8')).not.toMatch(/known_device|authentik_device/);
@@ -859,5 +867,26 @@ describe('web login session (tak-flows.yaml)', () => {
     for (const slug of ['tak-auth', 'tak-passkey']) {
       expect(bindingsOf(flows, slug).map((b) => b.stage)).toContain('tak-authentication-login');
     }
+  });
+});
+
+// --- Account enumeration (tak-flows.yaml) ---------------------------------------------------------------------------
+describe('identification stages and account enumeration', () => {
+  const flows = loadBlueprint('tak-flows.yaml').entries;
+  test.each(['tak-authentication-identification', 'tak-recovery-identification'])('%s pretends that an unknown name exists', (name) => {
+    const stage = entry(flows, 'authentik_stages_identification.identificationstage', { name });
+    expect(stage.attrs?.pretend_user_exists).toBe(true);
+  });
+  test('the login stage keeps show_matched_user on: its password is embedded, and off would tell a known name from an unknown one', () => {
+    // Checked on Authentik 2026.11.0: with it off, a failed login answers pending_user_identifier = the typed name for
+    // an unknown account and null for a known one. With it on both are null.
+    const stage = entry(flows, 'authentik_stages_identification.identificationstage', { name: 'tak-authentication-identification' });
+    expect(stage.attrs?.password_stage).toBeDefined();
+    expect(stage.attrs?.show_matched_user).toBe(true);
+  });
+  test('the recovery stage has no password and does not show the matched account', () => {
+    const stage = entry(flows, 'authentik_stages_identification.identificationstage', { name: 'tak-recovery-identification' });
+    expect(stage.attrs?.password_stage).toBeNull();
+    expect(stage.attrs?.show_matched_user).toBe(false);
   });
 });

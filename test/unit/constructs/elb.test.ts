@@ -120,4 +120,28 @@ describe('ELB Construct', () => {
       Port: 9000
     });
   });
+  test('the HTTPS listener adds HSTS and nosniff, and no Content-Security-Policy', () => {
+    const elb = new Elb(stack, 'HeadersELB', {
+      environment: 'dev-test',
+      contextConfig: TEST_CONFIG,
+      infrastructure: infrastructureConfig,
+      network: networkConfig
+    });
+    elb.httpsListener.addAction('DefaultAction', {
+      action: elbv2.ListenerAction.forward([elb.createTargetGroup('HeadersTG', 9000, vpc)])
+    });
+    const template = Template.fromStack(stack);
+    const listeners = Object.values(template.findResources('AWS::ElasticLoadBalancingV2::Listener')) as any[];
+    const https = listeners.find((l) => l.Properties.Port === 443);
+    expect(https.Properties.ListenerAttributes).toEqual(
+      expect.arrayContaining([
+        { Key: 'routing.http.response.strict_transport_security.header_value', Value: 'max-age=31536000' },
+        { Key: 'routing.http.response.x_content_type_options.header_value', Value: 'nosniff' }
+      ])
+    );
+    // a CSP set here would replace the stricter one Authentik sets on /media
+    expect(JSON.stringify(https.Properties.ListenerAttributes)).not.toContain('content_security_policy');
+    const http = listeners.find((l) => l.Properties.Port === 80);
+    expect(http.Properties.ListenerAttributes).toBeUndefined();
+  });
 });

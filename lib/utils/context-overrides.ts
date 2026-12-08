@@ -16,6 +16,28 @@ function contextBoolean(app: cdk.App, key: string, defaultValue: boolean | undef
   return value === 'true' || value === true;
 }
 
+/**
+ * Tenant settings: `-c impersonation=false`, `-c impersonationRequireReason=true`, `-c eventRetentionDays=730`,
+ * `-c gdprCompliance=false`. A setting that is neither in cdk.json nor overridden stays unset.
+ */
+function applyTenantSettingsOverrides(
+  app: cdk.App,
+  base: ContextEnvironmentConfig['authentik']['tenantSettings']
+): ContextEnvironmentConfig['authentik']['tenantSettings'] {
+  const bool = (key: string, current: boolean | undefined): boolean | undefined => {
+    const value = app.node.tryGetContext(key);
+    return value === undefined ? current : value === 'true' || value === true;
+  };
+  const days = app.node.tryGetContext('eventRetentionDays');
+  const result = {
+    impersonation: bool('impersonation', base?.impersonation),
+    impersonationRequireReason: bool('impersonationRequireReason', base?.impersonationRequireReason),
+    eventRetentionDays: days === undefined ? base?.eventRetentionDays : Number(days),
+    gdprCompliance: bool('gdprCompliance', base?.gdprCompliance)
+  };
+  const set = Object.fromEntries(Object.entries(result).filter(([, v]) => v !== undefined));
+  return Object.keys(set).length > 0 ? set : undefined;
+}
 export function applyContextOverrides(
   app: cdk.App, 
   baseConfig: ContextEnvironmentConfig
@@ -72,6 +94,7 @@ export function applyContextOverrides(
       authentikVersion: app.node.tryGetContext('authentikVersion') ?? baseConfig.authentik.authentikVersion,
       buildRevision: Number(app.node.tryGetContext('buildRevision')) || baseConfig.authentik.buildRevision,
       outboundEmailServerPort: Number(app.node.tryGetContext('outboundEmailServerPort')) || baseConfig.authentik.outboundEmailServerPort,
+      tenantSettings: applyTenantSettingsOverrides(app, baseConfig.authentik.tenantSettings),
     },
     ecr: {
       imageRetentionCount: Number(app.node.tryGetContext('imageRetentionCount')) || baseConfig.ecr.imageRetentionCount,

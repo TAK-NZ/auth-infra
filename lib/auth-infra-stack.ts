@@ -39,6 +39,7 @@ import { registerOutputs } from './outputs';
 import { createBaseImportValue, BASE_EXPORT_NAMES } from './cloudformation-imports';
 import { ContextEnvironmentConfig } from './stack-config';
 import { ConfigValidator } from './utils/config-validator';
+import { authentikTenantSettings } from './utils/tenant-settings';
 import { resolveCpuArchitecture, imageTagSuffix, toAssetPlatform } from './utils/cpu-architecture';
 
 
@@ -300,7 +301,8 @@ export class AuthInfraStack extends cdk.Stack {
       authentikHost: `https://${hostnameAuthentik}.${hostedZoneName}`,
       teamManagerUrl: `https://${envConfig.authentik.teamManagerHostname ?? 'team'}.${hostedZoneName}`,
       ipLockThreshold: envConfig.authentik.ipLock?.enabled ? (envConfig.authentik.ipLock.threshold ?? -5) : undefined,
-      reputationExpirySeconds: envConfig.authentik.ipLock ? (envConfig.authentik.ipLock.windowSeconds ?? 900) : undefined
+      reputationExpirySeconds: envConfig.authentik.ipLock ? (envConfig.authentik.ipLock.windowSeconds ?? 900) : undefined,
+      tenantSettings: authentikTenantSettings(envConfig.authentik.tenantSettings)
     };
 
     const ldapNetworkConfig: NetworkConfig = {

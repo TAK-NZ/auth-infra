@@ -77,6 +77,18 @@ export class ConfigValidator {
     if (!authentikConfig.ldapBaseDn) {
       throw new Error('authentik.ldapBaseDn is required');
     }
+    const tenant = authentikConfig.tenantSettings;
+    if (tenant) {
+      for (const key of ['impersonation', 'impersonationRequireReason', 'gdprCompliance']) {
+        if (tenant[key] !== undefined && typeof tenant[key] !== 'boolean') {
+          throw new Error(`authentik.tenantSettings.${key} must be true or false`);
+        }
+      }
+      const days = tenant.eventRetentionDays;
+      if (days !== undefined && (!Number.isInteger(days) || days < 1 || days > 3650)) {
+        throw new Error('authentik.tenantSettings.eventRetentionDays must be an integer between 1 and 3650');
+      }
+    }
     const ipLock = authentikConfig.ipLock;
     if (ipLock) {
       if (typeof ipLock.enabled !== 'boolean') {

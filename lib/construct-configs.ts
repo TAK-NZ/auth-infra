@@ -192,6 +192,11 @@ export interface AuthentikApplicationConfig {
    * How long a failed login counts against an IP, in seconds (AUTHENTIK_REPUTATION__EXPIRY).
    */
   reputationExpirySeconds?: number;
+  /**
+   * Authentik tenant settings to apply on every deployment, as the admin settings API names them
+   * (impersonation, event_retention, ...). Empty or undefined leaves them alone.
+   */
+  tenantSettings?: Record<string, boolean | string>;
 }
 
 /**

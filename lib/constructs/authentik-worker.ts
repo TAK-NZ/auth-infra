@@ -286,6 +286,9 @@ export class AuthentikWorker extends Construct {
           AUTHENTIK_POSTGRESQL__READ_REPLICAS__0__PORT: '5432',
         }),
         AUTHENTIK_DISABLE_STARTUP_ANALYTICS: 'true',
+        // No proxy provider runs on this instance: the LDAP outpost is standalone. The embedded outpost
+        // (it serves proxy providers from inside the server) would only add an unused listener.
+        AUTHENTIK_OUTPOSTS__DISABLE_EMBEDDED_OUTPOST: 'true',
         // Add essential bootstrap configuration for worker
         AUTHENTIK_BOOTSTRAP_EMAIL: props.application.adminUserEmail,
         AUTHENTIK_BOOTSTRAP_LDAP_BASEDN: props.application.ldapBaseDn,

@@ -161,9 +161,20 @@ means "until the browser is closed" and on a phone is for ever. 16 hours covers 
 ends overnight. CloudTAK and TAKTeamManager keep their own sessions, so the limit shows only at the next
 sign-in to Authentik (the user settings, or a fresh single sign-on), which is a passkey tap. The known-device
 cookie (`remember_device`) is off: no rule reads it, it only adds a 30-day cookie on the device, and it only
-set a flag in the login event. Other sessions of the user are not ended at a login (a person may use two
-devices). A lost phone is handled by an administrator, who ends the sessions with the MFA reset or by suspending
-the account. The LDAP flow has its own login stage with a one-hour session (see LDAP passwords).
+set a flag in the login event. A new login ends the user's other Authentik sessions (`terminate_other_sessions`),
+so a stolen session cookie does not outlive the owner's next sign-in. A person on two devices is signed out of
+Authentik on the first one when they sign in on the second; CloudTAK and TAKTeamManager keep their own sessions.
+Verified on Authentik 2026.11.0: the second login ends the first session and leaves exactly one. A lost phone is
+handled by an administrator, who ends the sessions with the MFA reset or by suspending the account. The LDAP flow
+has its own login stages (see LDAP passwords), which do not end other sessions.
+
+### Account enumeration
+Both identification stages pretend that an unknown name exists. `show_matched_user` is on in `tak-authentication-identification`
+and off in `tak-recovery-identification`. The login stage must keep it on: the password is part of that stage, so no
+other step shows the account before the password is right, and with it off Authentik 2026.11 answers a failed login with
+the typed name in `pending_user_identifier` for an unknown account and `null` for a known one (the form is refilled
+only for the unknown one). With it on both answers carry `null`. The recovery stage has no password, and a known and an
+unknown name get the same answer from it either way.
 ### Activation and recovery
 `tak-recovery-flow` serves first activation and recovery. Both start with an identified user, either through the
 email link of the self-service recovery or through the one-time link that TAK Team Manager makes with

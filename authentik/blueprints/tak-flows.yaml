@@ -334,6 +334,10 @@ entries:
     passwordless_flow: !Find [authentik_flows.flow, [slug, tak-passkey]]
     pretend_user_exists: true
     recovery_flow: !Find [authentik_flows.flow, [slug, tak-recovery-flow]]
+    # Stays on, and must: the password is part of this stage, so no other step shows the account before the password
+    # is right. With it off, Authentik 2026.11 answers a failed login for an unknown name with that name in
+    # pending_user_identifier (the form is refilled with it) and for a known name with null, which tells the two
+    # apart. With it on both answers carry null.
     show_matched_user: true
     show_source_labels: false
     sources: []
@@ -395,7 +399,9 @@ entries:
     passwordless_flow: null
     pretend_user_exists: true
     recovery_flow: null
-    show_matched_user: true
+    # Off. This stage has no password, and the answer to a known and to an unknown name is the same either way
+    # (the email step), so nothing is lost and the matched account is never shown.
+    show_matched_user: false
     show_source_labels: false
     sources: []
     user_fields:
@@ -426,7 +432,9 @@ entries:
     # lasts until the browser is closed, which on a phone is for ever. 16 hours covers a long day of an
     # operation and ends overnight; CloudTAK and TAKTeamManager keep their own sessions.
     session_duration: hours=16
-    terminate_other_sessions: false
+    # A new sign-in ends the user's other Authentik sessions (a stolen session cookie does not outlive the owner's
+    # next login). CloudTAK and TAKTeamManager keep their own sessions. The LDAP login stages are separate.
+    terminate_other_sessions: true
 - model: authentik_flows.flowstagebinding
   identifiers:
     target: !Find [authentik_flows.flow, [slug, tak-auth]]

@@ -77,6 +77,24 @@ export interface ContextEnvironmentConfig {
       /** How long a failure counts, in seconds (AUTHENTIK_REPUTATION__EXPIRY). Defaults to 900. */
       windowSeconds?: number;
     };
+    /**
+     * Authentik tenant settings (System > Settings). Blueprints cannot manage them, so every deployment sets
+     * the ones given here through the admin API (PATCH /api/v3/admin/settings/). A setting left out is not
+     * touched and keeps the value Authentik has (or an administrator set by hand).
+     */
+    tenantSettings?: {
+      /** Let an administrator act as another user. Authentik's default is true. */
+      impersonation?: boolean;
+      /** Ask for a reason when impersonating. Authentik's default is true. Only matters while impersonation is on. */
+      impersonationRequireReason?: boolean;
+      /**
+       * How many days Authentik keeps an event. Authentik's default is 365. It is stamped on an event when the
+       * event is written, so a change only affects events recorded afterwards.
+       */
+      eventRetentionDays?: number;
+      /** Delete a user's events together with the user. Authentik's default is true. */
+      gdprCompliance?: boolean;
+    };
     useS3AuthentikConfigFile?: boolean;
     /**
      * Enable routing Authentik read queries to the Aurora reader instance/endpoint.
