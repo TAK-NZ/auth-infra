@@ -306,7 +306,7 @@ default brand has a recovery flow, so `tak-branding-change.yaml` sets `flow_reco
 
 - **A new environment (for example preview.tak.nz):** deploy this stack. The blueprints above recreate the
   login experience, the LDAP setup and the service accounts, and the stacks that own an OAuth2 provider create
-  it on their own deploy. Users come from `tools/user-management/`; passwords cannot be exported, so set temporary ones.
+  it on their own deploy. Users are created through TAKTeamManager, and each person sets their own password through the activation link.
 - **The same domain in a new AWS account:** restore the database. A blueprint cannot carry passwords,
   passkeys, tokens or the certificate private keys. Copy the `Secret-Key` secret too: Authentik uses it to
   decrypt stored credentials, so the restored database needs the same value.
