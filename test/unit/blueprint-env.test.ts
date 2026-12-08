@@ -110,3 +110,45 @@ describe('AI Infra scoped token', () => {
     expect(output).toBeDefined();
   });
 });
+
+// No proxy provider runs on this instance, so the embedded outpost in the server is switched off.
+describe('embedded outpost', () => {
+  test('is disabled on the server and the worker', () => {
+    const envs = authentikContainerEnvironments(synth());
+    expect(envs).toHaveLength(2);
+    for (const env of envs) {
+      expect(env.AUTHENTIK_OUTPOSTS__DISABLE_EMBEDDED_OUTPOST).toBe('true');
+    }
+  });
+});
+// Tenant settings cannot be set by a blueprint, so the deploy Lambda gets them as one JSON string.
+describe('tenant settings given to the deploy Lambda', () => {
+  const tenantSettings = (authentik: Record<string, unknown>) => {
+    const resources = Object.values(synth(authentik).findResources('AWS::CloudFormation::CustomResource')) as any[];
+    const custom = resources.find((r) => 'TenantSettings' in r.Properties);
+    return JSON.parse(custom.Properties.TenantSettings);
+  };
+  test('nothing is sent when none are configured', () => {
+    expect(tenantSettings({ tenantSettings: undefined })).toEqual({});
+  });
+  test('impersonation is switched off in the shipped configuration for both profiles', () => {
+    const cdk = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../../cdk.json'), 'utf8'));
+    expect(cdk.context['dev-test'].authentik.tenantSettings.impersonation).toBe(false);
+    expect(cdk.context['prod'].authentik.tenantSettings.impersonation).toBe(false);
+  });
+  test('the configured values use the names of the settings API', () => {
+    expect(
+      tenantSettings({
+        tenantSettings: { impersonation: false, impersonationRequireReason: true, eventRetentionDays: 730, gdprCompliance: false }
+      })
+    ).toEqual({
+      impersonation: false,
+      impersonation_require_reason: true,
+      event_retention: 'days=730',
+      gdpr_compliance: false
+    });
+  });
+  test('a value that is not set stays out of the request, so Authentik keeps its own', () => {
+    expect(tenantSettings({ tenantSettings: { eventRetentionDays: 90 } })).toEqual({ event_retention: 'days=90' });
+  });
+});

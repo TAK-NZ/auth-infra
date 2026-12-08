@@ -34,6 +34,15 @@ describe('Context Overrides', () => {
       expect(result.general.removalPolicy).toBe(MOCK_CONFIGS.DEV_TEST.general.removalPolicy);
     });
 
+    test('tenant settings: -c overrides replace cdk.json values, and unset ones stay unset', () => {
+      const none = applyContextOverrides(new App(), MOCK_CONFIGS.DEV_TEST);
+      expect(none.authentik.tenantSettings).toEqual(MOCK_CONFIGS.DEV_TEST.authentik.tenantSettings);
+      const app = new App({
+        context: { impersonation: 'true', eventRetentionDays: '730', gdprCompliance: 'false' }
+      });
+      const result = applyContextOverrides(app, MOCK_CONFIGS.DEV_TEST);
+      expect(result.authentik.tenantSettings).toEqual({ impersonation: true, eventRetentionDays: 730, gdprCompliance: false });
+    });
     test('should override docker image tags', () => {
       const app = new App({ 
         context: { 

@@ -200,6 +200,10 @@ Use CDK's built-in `--context` flag with **flat parameter names** to override an
 | `ipLock.enabled` | Lock a source IP out of the login and recovery flows after repeated failed logins. Switch on only when the client IP can be trusted, see [WAF.md](WAF.md). After changing it, apply the *TAK - Flows and sources* blueprint, see [BLUEPRINTS.md](BLUEPRINTS.md#settings-that-come-from-the-environment) | `false` | `false` |
 | `ipLock.threshold` | Lock at or below this Authentik reputation score: one point per failed login, added up over every username seen from the IP, with each (IP, username) score limited to -5 by Authentik's default tenant settings. -5 locks after five failures; a lower value needs failures against two or more usernames. See [BLUEPRINTS.md](BLUEPRINTS.md#ip-lock) | `-5` | `-5` |
 | `ipLock.windowSeconds` | How long a failure counts (`AUTHENTIK_REPUTATION__EXPIRY`), 60 to 86400. Applied whenever the `ipLock` block exists, enabled or not | `900` | `900` |
+| `tenantSettings.impersonation` | Let an administrator act as another user. Set on every deployment through the admin settings API (blueprints cannot manage it). Left out: not touched. Override: `-c impersonation=true` | `false` | `false` |
+| `tenantSettings.impersonationRequireReason` | Ask for a reason when impersonating (Authentik's default is `true`). Left out: not touched. Override: `-c impersonationRequireReason=false` | not set | not set |
+| `tenantSettings.eventRetentionDays` | How many days Authentik keeps an event, 1 to 3650 (Authentik's default is 365). It is stamped on an event when it is written, so a change only affects new events. Left out: not touched. Override: `-c eventRetentionDays=730` | not set | not set |
+| `tenantSettings.gdprCompliance` | Delete a user's events together with the user (Authentik's default is `true`). Left out: not touched. Override: `-c gdprCompliance=false` | not set | not set |
 
 ### **ECR Configuration**
 | Parameter | Description | dev-test | prod |

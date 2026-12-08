@@ -433,7 +433,12 @@ async function fetchJson(url, options) {
     return new Promise((resolve, reject) => {
         const urlObj = new URL(url);
         const lib = urlObj.protocol === 'https:' ? https : http;
-        
+        // Authentik ignores a request body that arrives chunked (no Content-Length) and still answers 200, so a
+        // PATCH with a body would change nothing
+        const payload = options.body ? JSON.stringify(options.body) : null;
+        const requestHeaders = payload
+            ? { ...(options.headers || {}), 'Content-Length': Buffer.byteLength(payload) }
+            : (options.headers || {});
         logWithTimestamp('debug', 'Making HTTP request', {
             url: url,
             method: options.method || 'GET',
@@ -442,7 +447,7 @@ async function fetchJson(url, options) {
         
         const req = lib.request(url, {
             method: options.method || 'GET',
-            headers: options.headers || {},
+            headers: requestHeaders,
             timeout: 30000 // 30 second timeout
         }, (res) => {
             let data = '';
@@ -496,8 +501,8 @@ async function fetchJson(url, options) {
             reject(new Error('Request timeout'));
         });
         
-        if (options.body) {
-            req.write(JSON.stringify(options.body));
+        if (payload) {
+            req.write(payload);
         }
         req.end();
     });
@@ -663,6 +668,28 @@ async function applyTakFlowBlueprints(authentikHost, adminToken) {
             throw lastError;
         }
     }
+}
+// Tenant settings (System > Settings) that the stack configures. Blueprints cannot manage them. A setting that is
+// not in the body is not touched. The response is compared with the request, so a setting that Authentik did not
+// take fails the deployment instead of staying as it was.
+async function applyTenantSettings(authentikHost, adminToken, settings) {
+    const keys = Object.keys(settings || {});
+    if (keys.length === 0) {
+        logWithTimestamp('info', 'No tenant settings configured, leaving them as they are');
+        return;
+    }
+    const headers = {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + adminToken
+    };
+    const updated = await fetchJson(authentikHost + '/api/v3/admin/settings/', { method: 'PATCH', headers, body: settings });
+    for (const key of keys) {
+        if (JSON.stringify(updated[key]) !== JSON.stringify(settings[key])) {
+            throw new Error('Tenant setting ' + key + ' is ' + JSON.stringify(updated[key]) + ' after the update, expected ' + JSON.stringify(settings[key]));
+        }
+    }
+    logWithTimestamp('info', 'Tenant settings applied', { settings: keys.join(', ') });
 }
 // Trigger LDAP blueprint to create outpost and service account
 async function triggerLdapBlueprint(authentikHost, adminToken) {
@@ -940,6 +967,13 @@ exports.handler = async (event, context) => {
             );
             // Apply the login flow blueprints again, so a deployment always ends with them in place
             await applyTakFlowBlueprints(AuthentikHost, adminToken);
+
+            // Then the tenant settings that blueprints cannot carry
+            await withRetry(
+                () => applyTenantSettings(AuthentikHost, adminToken, JSON.parse(ResourceProperties.TenantSettings || '{}')),
+                'applyTenantSettings',
+                { authentikHost: AuthentikHost }
+            );
             
             const executionTime = Date.now() - startTime;
             
@@ -1006,6 +1040,8 @@ exports.handler = async (event, context) => {
         AdminSecretName: props.token.adminTokenSecret.secretName,
         LDAPSecretName: props.token.ldapTokenSecret.secretName,
         BaseDN: props.contextConfig.authentik?.ldapBaseDn || 'DC=example,DC=com',
+        // JSON, because CloudFormation turns booleans and numbers in custom resource properties into strings
+        TenantSettings: JSON.stringify(props.application.tenantSettings ?? {}),
         // Add a timestamp to force updates on every deployment
         UpdateTimestamp: Date.now().toString()
       }

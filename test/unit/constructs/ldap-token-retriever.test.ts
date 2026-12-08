@@ -117,6 +117,20 @@ describe('LDAP Token Retriever Construct', () => {
       expect(code).toContain("current.status !== 'successful'");
       expect(code).toContain('await applyTakFlowBlueprints(AuthentikHost, adminToken);');
     });
+    test('applies the tenant settings after the blueprints and checks that Authentik took them', () => {
+      const code = lambdaCode('TenantSettings');
+      expect(code).toContain("authentikHost + '/api/v3/admin/settings/', { method: 'PATCH', headers, body: settings }");
+      expect(code).toContain('JSON.parse(ResourceProperties.TenantSettings || \'{}\')');
+      expect(code.indexOf('await applyTakFlowBlueprints(')).toBeLessThan(code.indexOf("'applyTenantSettings'"));
+      // a setting that comes back different fails the deployment
+      expect(code).toContain("' after the update, expected '");
+    });
+    test('sends a body with Content-Length, because Authentik ignores a chunked body without an error', () => {
+      const code = lambdaCode('ContentLength');
+      expect(code).toContain("'Content-Length': Buffer.byteLength(payload)");
+      expect(code).toContain('headers: requestHeaders');
+      expect(code).toContain('req.write(payload);');
+    });
     test('creates the blueprint instance when Authentik has not registered the file yet', () => {
       const code = lambdaCode('Registers');
       expect(code).toContain('/api/v3/managed/blueprints/available/');
