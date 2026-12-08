@@ -61,6 +61,7 @@ export function applyContextOverrides(
       backupRetentionDays: Number(app.node.tryGetContext('backupRetentionDays')) || baseConfig.database.backupRetentionDays,
       deleteProtection: contextBoolean(app, 'deleteProtection', baseConfig.database.deleteProtection),
       enableCloudWatchLogs: contextBoolean(app, 'enableCloudWatchLogs', baseConfig.database.enableCloudWatchLogs),
+      tlsMode: app.node.tryGetContext('databaseTlsMode') ?? baseConfig.database.tlsMode,
     },
 
     ecs: {

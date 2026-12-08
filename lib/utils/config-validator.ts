@@ -37,6 +37,9 @@ export class ConfigValidator {
     if (dbConfig.instanceCount < 1 || dbConfig.instanceCount > 2) {
       throw new Error(`Database instance count must be 1 or 2, got: ${dbConfig.instanceCount}`);
     }
+    if (dbConfig.tlsMode !== undefined && !['verify-full', 'require'].includes(dbConfig.tlsMode)) {
+      throw new Error(`database.tlsMode must be verify-full or require, got: ${dbConfig.tlsMode}`);
+    }
   }
 
 
