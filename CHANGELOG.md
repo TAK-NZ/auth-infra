@@ -10,6 +10,8 @@
 
 ## Version History
 
+### Unreleased
+- :rocket: Set `authentik.tenantSettings.avatars` to `none` instead of `initials` in both profiles. No avatar is shown or fetched, and nothing about a user is drawn or sent anywhere. Authentik's default, `gravatar,initials`, sends a hash of every user's email address to gravatar.com
 ### v2026.11.0
 - :rocket: The Authentik server and worker connect to the database with `sslmode=verify-full` and `sslrootcert=/etc/rds/global-bundle.pem` (was `require`, which encrypts but does not check the certificate). The server images (`Dockerfile.tak-nz` and `Dockerfile.generic`) download the RDS global CA bundle in a build stage that runs on the build platform (the arm64 image still builds on an x86 runner without emulation) and fail the build when it is not a bundle. New `database.tlsMode` (`verify-full` or `require`, override `-c databaseTlsMode=require`) is the rollback for an image without the bundle. Checked against a PostgreSQL 16 with a private CA: the right CA connects through the cluster and reader names, a wrong CA, a missing file and a host that is not in the certificate are refused, and a server with the wrong CA never becomes healthy
 - :bug: Bump `buildRevision` from 22 to 23 for dev-test and prod, because the server image now carries the CA bundle

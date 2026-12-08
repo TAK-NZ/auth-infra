@@ -131,14 +131,14 @@ describe('tenant settings given to the deploy Lambda', () => {
   test('nothing is sent when none are configured', () => {
     expect(tenantSettings({ tenantSettings: undefined })).toEqual({});
   });
-  test('the shipped configuration for both profiles: impersonation off, 12 months of events, events kept after a user is deleted, avatars drawn by Authentik', () => {
+  test('the shipped configuration for both profiles: impersonation off, 12 months of events, events kept after a user is deleted, no avatars', () => {
     const cdk = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../../cdk.json'), 'utf8'));
     for (const profile of ['dev-test', 'prod']) {
       expect(cdk.context[profile].authentik.tenantSettings).toEqual({
         impersonation: false,
         eventRetentionDays: 365,
         gdprCompliance: false,
-        avatars: 'initials'
+        avatars: 'none'
       });
     }
   });
