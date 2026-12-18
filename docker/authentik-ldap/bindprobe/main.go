@@ -3,11 +3,13 @@
 // It binds to the outpost on localhost with the same service account (and the same bind DN
 // string) that TAK Server uses, and exits 0 only if the bind succeeds.
 //
-// Why a bind and not `/ldap healthcheck`: the outpost caches every bind result in memory,
-// keyed on DN and password, failures included. After an Authentik outage the cached failure
-// for the TAK service account is served for as long as the process lives, while the process
-// itself looks healthy. A bind through the outpost's own listener sees the same cached result
-// TAK Server sees, so a stale refusal turns the container unhealthy and ECS replaces the task.
+// Why a bind and not `/ldap healthcheck`: `/ldap healthcheck` only proves the process is up.
+// A bind through the outpost's own listener sees the same result TAK Server sees, so a service
+// account that the outpost refuses turns the container unhealthy and ECS replaces the task.
+// Up to Authentik 2026.11.0 the outpost cached every bind result in memory, keyed on DN and
+// password, failures included, so after an Authentik outage a stale refusal for the TAK service
+// account was served for as long as the process lived. 2026.11.1 caches only accepted binds
+// (upstream #24582); the probe stays as the check that the bind path works end to end.
 //
 // Start-up. In cached mode the outpost syncs the whole directory before it opens its listener,
 // which takes minutes for a large directory (about 5 minutes at 10,000 users), and ECS caps a

@@ -36,7 +36,7 @@ vendored; the author runs it on about 6,500 users in a TAK deployment). The PR i
 `main`; against `version/2026.8.7` it applies with fuzz 2 on two hunks (the context differs
 by a warning in `fetch()`), and the result was reviewed and its tests and benchmark run.
 
-**Applies against:** tag `version/2026.8.7`.
+**Applies against:** tag `version/2026.11.1` (cleanly, no fuzz).
 **Removal:** when a release that we run contains #27120 (or an equivalent fix).
 
 ## `0002-ldap-parallel-directory-sync.patch`
@@ -70,7 +70,7 @@ server during the sync took about 45 ms at the median when idle, and about 90 ms
 **Provenance.** Written for this repository; not submitted upstream. Includes unit tests
 (`api_utils_parallel_test.go`).
 
-**Applies against:** tag `version/2026.8.7`.
+**Applies against:** tag `version/2026.11.1` (cleanly, no fuzz).
 **Removal:** when upstream fetches pages concurrently, or when this is no longer needed.
 
 ## Updating to a new Authentik version

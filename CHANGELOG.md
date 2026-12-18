@@ -10,7 +10,11 @@
 
 ## Version History
 
-### Unreleased
+### v2026.11.1
+- :arrow_up: Bump Authentik to 2026.11.1 for both prod and dev-test (cdk.json, Dockerfile ARG defaults, README, docs/PARAMETERS.md and the package version). Upstream release notes: https://docs.goauthentik.io/releases/2026.11#fixed-in-2026111. Checked beforehand: both LDAP outpost patches apply to `version/2026.11.1` without fuzz and the package tests pass; the server and LDAP images build; all seven `tak-*` blueprints apply on a fresh 2026.11.1 server; the login and MFA flows pass the 27 checks of `.agents/tasks/mfa-validation` with a virtual passkey. No database snapshot beyond the one for 2026.11.0 is needed, since this is a patch release in the same minor
+- :arrow_up: Move the Go builder image digest in `docker/authentik-ldap/Dockerfile` to the one in upstream's `lifecycle/container/ldap.Dockerfile` at `version/2026.11.1` (`golang:1.27-trixie`, `sha256:0927a69e...`), and update the "Applies against" lines of `docker/authentik-ldap/patches/README.md`
+- :bug: The LDAP outpost of 2026.11.1 keeps only accepted binds (upstream #24582). Up to 2026.11.0 it also kept a refused bind in memory, so a password refused once stayed refused until the outpost restarted. Checked locally: a refused password that was then set on the account bound at once. A failed bind now runs the login flow every time, so a device that retries a wrong password adds that load to Authentik. Corrected `docs/BLUEPRINTS.md` and the comments of the bind probe and the `Ldap` construct, which said the outpost keeps refusals. The bind probe stays
+- :arrow_up: Update `aws-cdk` (the CLI) from 2.1149.0 to 2.1151.0 and raise the minimum of `aws-cdk-lib` to 2.279.0, which the lock file already resolved. `npm audit` reports 0 findings
 - :arrow_up: Update `aws-cdk-lib` from 2.278.0 to 2.279.0. This replaces the `minimatch` 11.0.9 that `aws-cdk-lib` bundles with 11.0.12 and closes Dependabot alert #170 (GHSA-3924-r96c-gp9w)
 - :rocket: Set `authentik.tenantSettings.avatars` to `none` instead of `initials` in both profiles. No avatar is shown or fetched, and nothing about a user is drawn or sent anywhere. Authentik's default, `gravatar,initials`, sends a hash of every user's email address to gravatar.com
 ### v2026.11.0
