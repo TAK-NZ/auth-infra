@@ -1,4 +1,4 @@
-ARG AUTHENTIK_VERSION=2026.11.0
+ARG AUTHENTIK_VERSION=2026.11.1
 # The RDS CA bundle, for AUTHENTIK_POSTGRESQL__SSLMODE=verify-full (see docs/ARCHITECTURE.md). It holds the CAs of every
 # AWS region, so it does not depend on where the image runs. The build stops when the download is not a bundle.
 # --platform=$BUILDPLATFORM: the download runs on the machine that builds. The workflows build the arm64 image on an

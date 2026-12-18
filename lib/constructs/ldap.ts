@@ -271,10 +271,11 @@ export class Ldap extends Construct {
       // The outpost image is distroless, so the check is a static binary baked into it
       // (docker/authentik-ldap/bindprobe). It binds as the TAK service account through the
       // outpost's own listener. `/ldap healthcheck` would not do: it only proves the process
-      // is up. The outpost caches every bind result in memory, failures included, so after an
-      // Authentik outage it can keep refusing the service account, and TAK Server with it,
-      // while the process looks healthy. Failing here makes ECS replace the task, which
-      // clears that cache.
+      // is up. Up to Authentik 2026.11.0 the outpost cached every bind result in memory,
+      // failures included, so after an Authentik outage it could keep refusing the service
+      // account, and TAK Server with it, while the process looked healthy. 2026.11.1 caches
+      // only accepted binds. Failing here still makes ECS replace a task that refuses the
+      // service account, which clears its in-memory state.
       healthCheck: {
         command: ['CMD', '/ldap-bind-probe'],
         interval: Duration.seconds(30),

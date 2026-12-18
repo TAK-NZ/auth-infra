@@ -262,8 +262,9 @@ seconds (about 1.8 s at the median on Demo), so a long cache keeps TAK Server lo
 unavailable Authentik. Five minutes still covers the burst of binds that one action makes, and a short cache costs
 little for accounts that bind rarely: on Demo, 8 of the 9 repeat binds by non-bind accounts came within 10
 seconds. After a rotation of the `ckadmin` password the old one stops working within 5 minutes, without a restart.
-The outpost also keeps a refused bind, so a password that was refused is not accepted again until the outpost
-restarts, even if the account's password is then set to that value.
+From Authentik 2026.11.1 on, the outpost keeps only accepted binds (upstream #24582). A refused bind is not
+remembered, so a password that was refused is accepted as soon as the account's password is set to that value.
+Up to 2026.11.0 the outpost kept the refusal until it restarted.
 The brand CSS also hides the "Tokens and App passwords" card on the Credentials page of the user settings. This
 is cosmetic: the API is unchanged, and a token made through it cannot last longer than 30 minutes. App passwords
 for devices come from TAKTeamManager.
