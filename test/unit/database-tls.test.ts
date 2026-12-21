@@ -67,9 +67,29 @@ describe('database TLS of the Authentik server and worker', () => {
   test.each(['Dockerfile.generic', 'Dockerfile.tak-nz'])('%s puts the bundle where the variable points, and stops on a bad download', (name) => {
     const text = fs.readFileSync(path.join(__dirname, '../../docker/authentik-server', name), 'utf8');
     expect(text).toContain('truststore.pki.rds.amazonaws.com/global/global-bundle.pem');
-    // the workflows build arm64 on an x86 runner without emulation: the only RUN step must run on the build platform
     expect(text).toContain('FROM --platform=$BUILDPLATFORM ghcr.io/goauthentik/server:${AUTHENTIK_VERSION} AS rds-ca');
-    expect(text.match(/^RUN /gm)).toHaveLength(1);
+    // The workflows build arm64 on an x86 runner without emulation: EVERY RUN step, not just the RDS CA download's,
+    // must run on the build platform, never on the (possibly emulated) target platform. Tak-nz may add further
+    // stages (e.g. patches/) with their own RUN steps; each such stage's nearest preceding FROM must itself carry
+    // --platform=$BUILDPLATFORM, the same guarantee the RDS CA stage already has.
+    const lines = text.split('\n');
+    let currentStageIsBuildPlatform: boolean | null = null;
+    const runLinesOutsideBuildPlatform: string[] = [];
+    for (const line of lines) {
+      const fromMatch = line.match(/^FROM\s+(\S+)/);
+      if (fromMatch) {
+        currentStageIsBuildPlatform = line.includes('--platform=$BUILDPLATFORM');
+        continue;
+      }
+      if (/^RUN /.test(line)) {
+        if (currentStageIsBuildPlatform !== true) {
+          runLinesOutsideBuildPlatform.push(line);
+        }
+      }
+    }
+    // Anti-vacuity: the file actually has at least one RUN step to check.
+    expect(text.match(/^RUN /gm)?.length ?? 0).toBeGreaterThan(0);
+    expect(runLinesOutsideBuildPlatform).toEqual([]);
     expect(text).toContain(`COPY --from=rds-ca /tmp/rds-global-bundle.pem ${RDS_CA_BUNDLE_PATH}`);
     // a download that is not a bundle must fail the build instead of shipping an image that cannot connect
     expect(text).toContain("sys.exit('RDS CA bundle looks wrong");

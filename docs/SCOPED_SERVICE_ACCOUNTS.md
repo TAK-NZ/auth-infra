@@ -223,6 +223,24 @@ export remains for this stack's own internal automation only.
    the body (the serializer requires `path` or `content` to be present on
    any write, even a rename-only PATCH).
 
+## A scoped token still cannot reach a superuser's account
+
+Every role above holds `reset_user_password` (and TeamManager also holds `change_user`). Neither
+permission, as Authentik ships it, excludes the TARGET's superuser status — before the patch
+below, a leaked or misused token could set the password of, or mint a recovery link for, an
+Authentik administrator exactly as readily as for an ordinary managed account.
+`docker/authentik-server/patches/0001-refuse-superuser-targets-for-non-superusers.patch` (see its
+own README) closes this: `set_password`, `set_password_hash`, `recovery`/`recovery_email`, and a
+`change_user` PATCH all refuse when the target is a superuser and the caller is not, mirroring the
+`enable_group_superuser` guard Authentik already has for group membership. Superuser-to-superuser
+and any action against a non-superuser target are unaffected — none of these roles loses a
+capability it actually uses. Run `docker/authentik-server/patches/verify-0001.sh` to check this
+live against a throwaway instance after an Authentik version bump.
+
+The related, procedural half of this (B-TTM-17: an administrator account with no enrolled
+authenticator lets the password or recovery link holder enrol their own instead) is in
+`docs/BLUEPRINTS.md`'s "MFA" section, with `scripts/check-superuser-mfa.sh` to audit it.
+
 ## Operational notes
 
 - **Blueprint changes require a stack redeploy to take effect**, because the

@@ -103,6 +103,15 @@ recovery codes, which no login or recovery check accepts from an administrator. 
 `tak-break-glass` group cannot sign in on the web at all. The rules are checked at every login, so an account
 that has fewer authenticators (an older account, or a device that was removed) is sent to enrol before it
 gets a session.
+
+**This self-healing enrolment step is also the exposure B-TTM-17 (`TAK-NZ/nzism-ca`) describes**: an
+administrator account with zero enrolled authenticators lets whoever holds its password or a recovery link
+enrol their OWN device instead, taking the account over. Procedure, not code: never add an account to a
+superuser group until it already holds a passkey as an ordinary account — enrol first, promote second. Run
+`scripts/check-superuser-mfa.sh <environment-stack-name>` to list every CURRENT superuser-group member
+against the two-authenticator, one-passkey rule above; it only reads, and exits non-zero if a human account
+is below it. `docker/authentik-server/patches/0001-refuse-superuser-targets-for-non-superusers.patch` closes
+the related gap that a scoped TAK-NZ service token could reach a superuser's account at all (B-TTM-16).
 `tak-auth`, after the identification stage (order 10):
 | Order | Stage | Runs for |
 |---|---|---|
