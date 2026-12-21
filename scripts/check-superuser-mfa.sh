@@ -55,9 +55,17 @@ fi
 
 # One line per DISTINCT user across every superuser group: pk, username, type. Dedup happens here, in one
 # python3 process, so the shell loop below never has to track state across a pipeline subshell.
+#
+# groups_by_pk is the only filter UsersFilter (authentik/core/api/users.py) actually defines for "users in
+# group X" -- it is a ModelMultipleChoiceFilter on field_name="groups". An unrecognised query parameter
+# (e.g. the guessed "groups__group_uuid") is silently IGNORED by django-filter, not rejected, so a wrong
+# name here returns every user on the instance unfiltered rather than erroring -- caught live on Test (PDX),
+# 2026-12-21 (TAK-NZ/nzism-ca, B-TTM-17 amendment): the first version of this script used that wrong name and
+# reported a long false-positive list. Confirm any future change to this query against a throwaway instance
+# with a known non-member user present, not just against the real deployment.
 MEMBERS=""
 for GROUP_PK in $GROUP_PKS; do
-    PAGE=$(curl -s -H "Authorization: Bearer ${TOKEN}" "${URL}/api/v3/core/users/?groups__group_uuid=${GROUP_PK}&page_size=200")
+    PAGE=$(curl -s -H "Authorization: Bearer ${TOKEN}" "${URL}/api/v3/core/users/?groups_by_pk=${GROUP_PK}&page_size=200")
     MEMBERS="${MEMBERS}
 $(echo "$PAGE" | python3 -c 'import json,sys
 for u in json.load(sys.stdin)["results"]:
