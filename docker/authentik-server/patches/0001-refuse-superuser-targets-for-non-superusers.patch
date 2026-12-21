@@ -1,0 +1,66 @@
+diff --git a/authentik/core/api/users.py b/authentik/core/api/users.py
+index 9912573..b20f8a5 100644
+--- a/authentik/core/api/users.py
++++ b/authentik/core/api/users.py
+@@ -35,7 +35,7 @@ from drf_spectacular.utils import (
+ )
+ from rest_framework.authentication import SessionAuthentication
+ from rest_framework.decorators import action
+-from rest_framework.exceptions import ValidationError
++from rest_framework.exceptions import PermissionDenied, ValidationError
+ from rest_framework.fields import (
+     BooleanField,
+     CharField,
+@@ -327,6 +327,19 @@ class UserSerializer(
+             raise ValidationError(_("Cannot set both password and password_hash. Use only one."))
+         if self.instance and self.instance.type == UserTypes.INTERNAL_SERVICE_ACCOUNT:
+             raise ValidationError(_("Can't modify internal service account users"))
++        # TAK-NZ: a non-superuser may not modify an EXISTING superuser account at all, even
++        # holding global change_user. Unlike enable_group_superuser (which gates making someone
++        # a superuser), nothing today gates touching one who already is -- see
++        # set_password/set_password_hash/_create_recovery_link below for the matching checks on
++        # the three actions that bypass this serializer entirely.
++        request: Request = self.context.get("request", None)
++        if (
++            request
++            and self.instance
++            and self.instance.is_superuser
++            and not request.user.is_superuser
++        ):
++            raise PermissionDenied(_("User does not have permission to modify a superuser."))
+         return super().validate(attrs)
+ 
+     class Meta:
+@@ -745,6 +758,12 @@ class UserViewSet(
+         if not flow:
+             raise ValidationError({"non_field_errors": _("No recovery flow set.")})
+         user: User = self.get_object()
++        # TAK-NZ: reset_user_password alone must not reach a superuser; see
++        # UserSerializer.validate. Checked BEFORE request.user is replaced with
++        # AnonymousUser() below, which is otherwise indistinguishable from an actual
++        # anonymous/unauthenticated caller.
++        if user.is_superuser and not self.request.user.is_superuser:
++            raise PermissionDenied(_("User does not have permission to modify a superuser."))
+         planner = FlowPlanner(flow)
+         planner.allow_empty_flows = True
+         self.request._request.user = AnonymousUser()
+@@ -930,6 +949,9 @@ class UserViewSet(
+     def set_password(self, request: Request, pk: int, body: UserPasswordSetSerializer) -> Response:
+         """Set password for user"""
+         user: User = self.get_object()
++        # TAK-NZ: reset_user_password alone must not reach a superuser; see UserSerializer.validate.
++        if user.is_superuser and not request.user.is_superuser:
++            raise PermissionDenied(_("User does not have permission to modify a superuser."))
+         try:
+             PasswordDevice.set_password(user, body.validated_data["password"], request=request)
+         except (ValidationError, IntegrityError) as exc:
+@@ -964,6 +986,9 @@ class UserViewSet(
+         is available from the request payload.
+         """
+         user: User = self.get_object()
++        # TAK-NZ: reset_user_password alone must not reach a superuser; see UserSerializer.validate.
++        if user.is_superuser and not request.user.is_superuser:
++            raise PermissionDenied(_("User does not have permission to modify a superuser."))
+         PasswordDevice.set_password_from_hash(
+             user,
+             body.validated_data["password"],

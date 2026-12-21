@@ -1,10 +1,25 @@
 ARG AUTHENTIK_VERSION=2026.11.1
+FROM ghcr.io/goauthentik/server:${AUTHENTIK_VERSION} AS stock
 # The RDS CA bundle, for AUTHENTIK_POSTGRESQL__SSLMODE=verify-full (see docs/ARCHITECTURE.md). It holds the CAs of every
 # AWS region, so it does not depend on where the image runs. The build stops when the download is not a bundle.
 # --platform=$BUILDPLATFORM: the download runs on the machine that builds. The workflows build the arm64 image on an
 # x86 runner without emulation, and this is the only RUN step.
 FROM --platform=$BUILDPLATFORM ghcr.io/goauthentik/server:${AUTHENTIK_VERSION} AS rds-ca
 RUN python3 -c "import urllib.request,sys; d=urllib.request.urlopen('https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem',timeout=60).read().decode(); n=d.count('BEGIN CERTIFICATE'); sys.exit('RDS CA bundle looks wrong: %d certificates' % n) if n<10 else open('/tmp/rds-global-bundle.pem','w').write(d)"
+# Server-side patches (see patches/README.md): each applies, in file name order, to a single stock file copied out
+# of the server image, in a tiny image that HAS git (the server image does not). A patch that no longer applies
+# fails the build, rather than silently going stale. This is a straight-line patch-and-copy, not a source rebuild
+# (unlike the LDAP outpost's patches, which compile from source) -- the server image runs its Python source directly,
+# so there is nothing to recompile.
+FROM --platform=$BUILDPLATFORM alpine:3.20 AS patched-files
+RUN apk add --no-cache git
+WORKDIR /patchwork
+COPY --from=stock /authentik/core/api/users.py authentik/core/api/users.py
+COPY docker/authentik-server/patches/ /patches/
+RUN git init -q . \
+    && git config user.email "patch@tak.nz" && git config user.name "TAK.NZ patch" \
+    && git add -A && git commit -q -m "stock" \
+    && for p in /patches/*.patch; do echo "applying $p"; git apply --verbose "$p" || exit 1; done
 FROM ghcr.io/goauthentik/server:${AUTHENTIK_VERSION}
 COPY --from=rds-ca /tmp/rds-global-bundle.pem /etc/rds/global-bundle.pem
 LABEL org.opencontainers.image.source=https://github.com/tak-nz/auth-infra-server
@@ -21,6 +36,7 @@ COPY authentik/branding/icons/tak-nz-brand-wide.svg /web/dist/assets/icons/icon_
 COPY authentik/branding/icons/tak-nz-brand-tall.svg /web/dist/assets/icons/icon_top_brand.svg
 COPY authentik/branding/icons/tak-background.svg /web/dist/assets/icons/tak-background.svg
 COPY authentik/temp_fixes/authentik/ /authentik/
+COPY --from=patched-files /patchwork/authentik/core/api/users.py /authentik/core/api/users.py
 # Hide locale selector by removing multi-line element
 #USER root
 #RUN sed -i ':a;N;$!ba;s/<ak-locale-select[^>]*\n[^>]*>[^<]*<\/ak-locale-select>//g' /web/dist/flow/FlowInterface-*.js
