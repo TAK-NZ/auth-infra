@@ -73,3 +73,14 @@ entries:
       user: !KeyOf teammanager-service-account
       intent: api
       expiring: false
+  # Members of this group are TAKTeamManager's Global Managers (its ADMIN_GROUP_NAME setting, default
+  # TakTeamManager_Admin). Without it nobody can create or manage Organisations on a fresh install. The
+  # blueprint only creates the empty group, with no parent, no roles and no superuser rights. The first
+  # manager is added by an administrator, and an instance that sets ADMIN_GROUP_NAME to another name creates
+  # that group itself.
+  - model: authentik_core.group
+    state: present
+    identifiers:
+      name: TakTeamManager_Admin
+    attrs:
+      is_superuser: false

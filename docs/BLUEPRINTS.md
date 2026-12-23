@@ -35,10 +35,13 @@ own setup Lambda on every deploy: CloudTAK (`TAK-CloudTAK`, plus the SCIM provid
 and WebTAK in tak-infra (`TAK-WebTAK`). Do not add them as blueprints: two writers on one object overwrite
 each other.
 
-Users, tokens and passwords are data, not configuration. They are not in any blueprint. The one group in a
-blueprint is the empty `tak-break-glass` group that flow rules refer to; the stack that creates a break-glass
-account adds it to the group. Moving a
-live instance needs a database restore, see [below](#moving-or-recreating-an-instance).
+Users, tokens and passwords are data, not configuration. They are not in any blueprint. The two groups in a
+blueprint are empty. `tak-break-glass` is the group that flow rules refer to; the stack that creates a
+break-glass account adds it to the group. `TakTeamManager_Admin` (in `tak-teammanager-setup.yaml`) holds Team
+Manager's Global Managers, who can create and manage Organisations. Neither is superuser, and the blueprint adds
+no member. An administrator adds the first Global Manager in the Authentik admin interface (Directory, Groups,
+`TakTeamManager_Admin`, Users). If Team Manager runs with another `ADMIN_GROUP_NAME`, create a group of that
+name by hand. Moving a live instance needs a database restore, see [below](#moving-or-recreating-an-instance).
 
 ## tak-flows.yaml
 

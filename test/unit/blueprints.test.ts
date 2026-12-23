@@ -675,6 +675,10 @@ describe('TAKTeamManager service role (tak-teammanager-setup.yaml)', () => {
     const other = permissions.filter((p) => /authentik_(flows|stages_(?!authenticator_)|policies|providers|outposts|blueprints)/.test(p));
     expect(other).toEqual([]);
   });
+  test('the Global Manager group exists, empty of rights: no superuser, no parent, no roles, no members', () => {
+    const group = entry(entries, 'authentik_core.group', { name: 'TakTeamManager_Admin' });
+    expect(group.attrs).toEqual({ is_superuser: false });
+  });
 });
 
 describe('AI Infra service role (tak-aiinfra-setup.yaml)', () => {
