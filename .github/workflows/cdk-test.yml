@@ -4,10 +4,11 @@ name: Test CDK code
 # It can also be triggered manually, and it is called by Demo Deployment and Production Deployment.
 # There is no push trigger: every push to main runs Demo Deployment, which calls this workflow.
 # It runs tests on the CDK code to ensure that it is functioning correctly.
-# The workflow will not run for draft pull requests.
+# The workflow will not run for draft pull requests. It runs when a draft is marked ready for review.
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - main
   workflow_call:
