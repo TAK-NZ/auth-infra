@@ -66,7 +66,7 @@ describe('recovery flow prerequisites (tak-flows.yaml, tak-branding-change.yaml)
   test('the user settings flow is the TAK one, in English, and keeps its Save button', () => {
     const brand = entry(branding, 'authentik_brands.brand', { domain: 'authentik-default' });
     expect(brand.attrs?.flow_user_settings).toEqual(['authentik_flows.flow', ['slug', 'tak-user-settings']]);
-    expect(brand.attrs?.attributes).toEqual({ settings: { locale: 'en' } });
+    expect(brand.attrs?.attributes).toEqual({ settings: { locale: 'en', enabledFeatures: { search: false } } });
     const css = String(brand.attrs?.branding_custom_css).replace(/\s+/g, ' ');
     // The theme field needs the Save button of the user settings stage
     expect(css).not.toContain('pf-m-action');

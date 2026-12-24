@@ -309,7 +309,8 @@ default brand has a recovery flow, so `tak-branding-change.yaml` sets `flow_reco
   default brand. It shows username, name and email as read-only fields, a *Theme* dropdown, and has no locale
   field. The tenant settings (*default user change name, email and username*) are off as well, and the
   validation policy `tak-user-settings-authorization` refuses a changed value. The brand attribute
-  `settings.locale` is `en`, so the interface is in English whatever the browser asks for.
+  `settings.locale` is `en`, so the interface is in English whatever the browser asks for, and
+  `settings.enabledFeatures.search` is `false`, which removes the search box from the application dashboard.
 - The *Theme* dropdown (`tak-user-settings-field-theme`) offers Automatic, Light and Dark and saves the choice
   as the user attribute `settings.theme.base`. Authentik merges brand, group and user attributes and the user's
   own win, so this overrides the brand's `settings.theme.base`, which this stack does not set (so the default

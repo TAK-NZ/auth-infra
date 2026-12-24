@@ -21,10 +21,13 @@ entries:
     flow_recovery: !Find [authentik_flows.flow, [slug, tak-recovery-flow]]
     # User settings > User details: username, name and email are shown read-only (see tak-user-settings)
     flow_user_settings: !Find [authentik_flows.flow, [slug, tak-user-settings]]
-    # Interface language: English for everybody (the locale selector is not offered)
+    # Interface language: English for everybody (the locale selector is not offered).
+    # No search box on the application dashboard (enabledFeatures.search).
     attributes:
       settings:
         locale: en
+        enabledFeatures:
+          search: false
     branding_custom_css: |
       ak-flow-executor::part(locale-select) {
         display: none;
