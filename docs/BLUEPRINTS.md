@@ -306,11 +306,17 @@ default brand has a recovery flow, so `tak-branding-change.yaml` sets `flow_reco
   The three authenticator setup stages are the other exception: they are renamed and tightened in place, and
   the deploy applies this file again after Authentik applies the default ones.
 - User settings > User details is the flow `tak-user-settings`, which `tak-branding-change.yaml` sets on the
-  default brand. It shows username, name and email as read-only fields and has no locale field. The tenant
-  settings (*default user change name, email and username*) are off as well, and the validation policy
-  `tak-user-settings-authorization` refuses a changed value. The brand CSS hides the Save button of that page
-  (`ak-user-stage-prompt` is the stage element of the user settings only, so no other flow is affected), and
-  the brand attribute `settings.locale` is `en`, so the interface is in English whatever the browser asks for.
+  default brand. It shows username, name and email as read-only fields, a *Theme* dropdown, and has no locale
+  field. The tenant settings (*default user change name, email and username*) are off as well, and the
+  validation policy `tak-user-settings-authorization` refuses a changed value. The brand attribute
+  `settings.locale` is `en`, so the interface is in English whatever the browser asks for.
+- The *Theme* dropdown (`tak-user-settings-field-theme`) offers Automatic, Light and Dark and saves the choice
+  as the user attribute `settings.theme.base`. Authentik merges brand, group and user attributes and the user's
+  own win, so this overrides the brand's `settings.theme.base`, which this stack does not set (so the default
+  is Automatic, which follows the browser or system setting). Saving applies the theme at once, without a
+  reload. It applies to the user and admin interfaces only: the login and recovery flows read the theme from
+  the brand, so they stay Automatic. A user who saves the page stores their choice, `automatic` included, and
+  stops following a theme set later on the brand or a group; clear the attribute to undo that.
 - Four unused prompt fields (`tak-user-settings-field-region`, `-color`, `-callsign`, `-role`) and the stage
   `tak-oauth-user-login` exist in Demo but belong to no flow. They are not in the blueprint and can be deleted
   in the UI.

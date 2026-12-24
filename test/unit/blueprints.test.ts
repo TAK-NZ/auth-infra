@@ -63,31 +63,47 @@ describe('recovery flow prerequisites (tak-flows.yaml, tak-branding-change.yaml)
     const css = String(brand.attrs?.branding_custom_css).replace(/\s+/g, ' ');
     expect(css).toContain('li.pf-c-tabs__item:has(> #page-sources-tab) { display: none !important; }');
   });
-  test('the user settings flow is the TAK one, in English, and has no Save button', () => {
+  test('the user settings flow is the TAK one, in English, and keeps its Save button', () => {
     const brand = entry(branding, 'authentik_brands.brand', { domain: 'authentik-default' });
     expect(brand.attrs?.flow_user_settings).toEqual(['authentik_flows.flow', ['slug', 'tak-user-settings']]);
     expect(brand.attrs?.attributes).toEqual({ settings: { locale: 'en' } });
     const css = String(brand.attrs?.branding_custom_css).replace(/\s+/g, ' ');
-    // :host(...) limits the rule to the user settings stage, so the login and recovery flows keep their buttons
-    expect(css).toContain(':host(ak-user-stage-prompt) .pf-c-form__group.pf-m-action { display: none !important; }');
+    // The theme field needs the Save button of the user settings stage
+    expect(css).not.toContain('pf-m-action');
+    // The brand sets no theme, so a user who has not chosen one gets "automatic"
+    expect(brand.attrs?.attributes).not.toHaveProperty('settings.theme');
   });
-  test('User details shows username, name and email, all read-only, and no locale', () => {
+  test('User details shows username, name and email, all read-only, a theme choice, and no locale', () => {
     const stage = entry(flows, 'authentik_stages_prompt.promptstage', { name: 'tak-user-settings' });
     const fields = (stage.attrs?.fields as unknown[][]).map((f) => (f[1] as string[])[1]);
     expect(fields).toEqual([
       'tak-readonly-user-settings-field-username',
       'tak-readonly-user-settings-field-name',
-      'tak-readonly-user-settings-field-email'
+      'tak-readonly-user-settings-field-email',
+      'tak-user-settings-field-theme'
     ]);
-    for (const name of fields) {
+    const readOnly = fields.slice(0, 3);
+    for (const name of readOnly) {
       const prompt = entry(flows, 'authentik_stages_prompt.prompt', { name });
       expect(prompt.attrs?.type).toBe('text_read_only');
     }
     expect(fields.map((f) => entry(flows, 'authentik_stages_prompt.prompt', { name: f }).attrs?.field_key)).toEqual([
       'username',
       'name',
-      'email'
+      'email',
+      'attributes.settings.theme.base'
     ]);
+    const theme = entry(flows, 'authentik_stages_prompt.prompt', { name: 'tak-user-settings-field-theme' });
+    expect(theme.attrs?.type).toBe('dropdown');
+    expect(theme.attrs?.placeholder_expression).toBe(true);
+    // The three values of settings.theme.base, in the order of the dropdown
+    expect(String(theme.attrs?.placeholder).match(/"value": "(\w+)"/g)).toEqual([
+      '"value": "automatic"',
+      '"value": "light"',
+      '"value": "dark"'
+    ]);
+    // An unset or unusable value shows "automatic"
+    expect(String(theme.attrs?.initial_value)).toContain('"automatic"');
   });
   test('the skip-if-restored policy passes only when the flow was not restored', () => {
     // The upstream expression, bool(is_restored, True), is always true and never skips the stage.

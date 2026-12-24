@@ -77,11 +77,6 @@ entries:
       .pf-l-stack__item:has(ak-user-token-list) {
           display: none !important;
       }
-      /* User settings > User details: nothing can be saved, so hide the Save button. The user settings use their
-         own stage element, ak-user-stage-prompt, so the login and recovery flows are not affected. */
-      :host(ak-user-stage-prompt) .pf-c-form__group.pf-m-action {
-          display: none !important;
-      }
       /* Ensures the footer link content stays centered and aligned */
       ak-brand-links[name="flow-links"] li[data-index="0"] {
           grid-column: 1 / -1;
