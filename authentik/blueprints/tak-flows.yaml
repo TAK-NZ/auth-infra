@@ -1262,6 +1262,31 @@ entries:
     required: false
     sub_text: ''
     type: text_read_only
+- model: authentik_stages_prompt.prompt
+  identifiers:
+    name: tak-user-settings-field-theme
+  attrs:
+    # Saved in the user's own attributes. Authentik merges brand, group and user attributes (the user wins), so
+    # this overrides settings.theme.base of the brand, which is unset and so means "automatic".
+    field_key: attributes.settings.theme.base
+    initial_value: |-
+      try:
+          return user.attributes.get("settings", {}).get("theme", {}).get("base", "automatic")
+      except:
+          return "automatic"
+    initial_value_expression: true
+    label: Theme
+    order: 203
+    placeholder: |-
+      return [
+          {"value": "automatic", "label": "Automatic (follow the browser or system setting)"},
+          {"value": "light", "label": "Light"},
+          {"value": "dark", "label": "Dark"},
+      ]
+    placeholder_expression: true
+    required: true
+    sub_text: ''
+    type: dropdown
 - model: authentik_policies_expression.expressionpolicy
   identifiers:
     name: tak-user-settings-authorization
@@ -1300,6 +1325,7 @@ entries:
     - !Find [authentik_stages_prompt.prompt, [name, tak-readonly-user-settings-field-username]]
     - !Find [authentik_stages_prompt.prompt, [name, tak-readonly-user-settings-field-name]]
     - !Find [authentik_stages_prompt.prompt, [name, tak-readonly-user-settings-field-email]]
+    - !Find [authentik_stages_prompt.prompt, [name, tak-user-settings-field-theme]]
     validation_policies:
     - !Find [authentik_policies_expression.expressionpolicy, [name, tak-user-settings-authorization]]
 - model: authentik_flows.flowstagebinding
