@@ -143,7 +143,7 @@ export class AuthentikServer extends Construct {
     });
 
     // Add ECS Exec and logging permissions to task role
-    taskRole.addToPolicy(new iam.PolicyStatement({
+    taskRole.addToPrincipalPolicy(new iam.PolicyStatement({
       effect: iam.Effect.ALLOW,
       actions: [
         'ssmmessages:CreateControlChannel',
@@ -154,7 +154,7 @@ export class AuthentikServer extends Construct {
       resources: ['*']
     }));
 
-    taskRole.addToPolicy(new iam.PolicyStatement({
+    taskRole.addToPrincipalPolicy(new iam.PolicyStatement({
       effect: iam.Effect.ALLOW,
       actions: [
         'logs:CreateLogStream',
@@ -166,7 +166,7 @@ export class AuthentikServer extends Construct {
     }));
 
     // Add EFS permissions for task role
-    taskRole.addToPolicy(new iam.PolicyStatement({
+    taskRole.addToPrincipalPolicy(new iam.PolicyStatement({
       effect: iam.Effect.ALLOW,
       actions: [
         'elasticfilesystem:ClientMount',

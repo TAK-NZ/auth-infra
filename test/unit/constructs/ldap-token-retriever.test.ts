@@ -41,7 +41,7 @@ describe('LDAP Token Retriever Construct', () => {
         }
       });
 
-      expect(ldapTokenRetriever.lambdaFunction.runtime).toBe(lambda.Runtime.NODEJS_22_X);
+      expect(ldapTokenRetriever.lambdaFunction.runtime).toBe(lambda.Runtime.NODEJS_26_X);
       expect(ldapTokenRetriever.lambdaFunction.timeout?.toMinutes()).toBe(15);
     });
 

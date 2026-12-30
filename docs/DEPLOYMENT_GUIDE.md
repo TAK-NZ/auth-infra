@@ -6,7 +6,7 @@
 - AWS Account with configured credentials
 - Base infrastructure stack (`TAK-<n>-BaseInfra`) deployed
 - Public Route 53 hosted zone for your domain
-- Node.js 18+ and npm installed
+- Node.js 22+ and npm installed
 
 ### **One-Command Deployment**
 ```bash
@@ -109,7 +109,7 @@ npm run deploy:dev -- --context enableDetailedLogging=true
 ### **Prerequisites**
 1. **AWS Account** with appropriate permissions
 2. **Base Infrastructure** deployed (`TAK-<n>-BaseInfra`)
-3. **Node.js 18+** and npm installed  
+3. **Node.js 22+** and npm installed  
 4. **AWS CLI** configured with credentials
 
 ### **Initial Setup Steps**

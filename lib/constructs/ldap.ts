@@ -195,7 +195,7 @@ export class Ldap extends Construct {
     });
 
     // Add ECS Exec and logging permissions to task role
-    taskRole.addToPolicy(new iam.PolicyStatement({
+    taskRole.addToPrincipalPolicy(new iam.PolicyStatement({
       effect: iam.Effect.ALLOW,
       actions: [
         'ssmmessages:CreateControlChannel',
@@ -206,7 +206,7 @@ export class Ldap extends Construct {
       resources: ['*']
     }));
 
-    taskRole.addToPolicy(new iam.PolicyStatement({
+    taskRole.addToPrincipalPolicy(new iam.PolicyStatement({
       effect: iam.Effect.ALLOW,
       actions: [
         'logs:CreateLogStream',

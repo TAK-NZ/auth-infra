@@ -148,7 +148,7 @@ export class LdapTokenRetriever extends Construct {
     // Create the Lambda function
     this.lambdaFunction = new lambda.Function(this, 'Function', {
       functionName: `TAK-${props.contextConfig.stackName}-AuthInfra-update-ldap-token`,
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_26_X,
       handler: 'index.handler',
       role: lambdaRole,
       timeout: Duration.minutes(15), // Retry logic and the blueprint applies
