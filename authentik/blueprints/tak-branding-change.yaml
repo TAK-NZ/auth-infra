@@ -92,6 +92,27 @@ entries:
           height: 200px;
           opacity: 0;
       }
+      /* Dashboard header: the wide brand logo 60px high and flush left. The logo file has blank space around the
+         artwork (12.5% left, 20% right), so the image box is cropped to the artwork. The sizes and object-position
+         belong to this logo file (tak-nz-brand-wide.svg): change them with it. Below 768px the logo stays 32px high,
+         because a 60px one would push into the header buttons. */
+      .pf-c-page__header-brand-link img.pf-c-brand {
+          width: 148px;
+          height: 32px;
+          object-fit: cover;
+          object-position: 38.5% center;
+      }
+      @media (min-width: 768px) {
+          .pf-c-page__header-brand-link img.pf-c-brand {
+              width: 278px;
+              height: 60px;
+          }
+          /* Let the logo's column grow past its fixed 275px */
+          header.pf-c-page__header:has(> .pf-c-page__header-brand) {
+              grid-template-columns: auto 1fr auto;
+              padding-top: 0;
+          }
+      }
       /* Ensures the footer link content stays centered and aligned */
       ak-brand-links[name="flow-links"] li[data-index="0"] {
           grid-column: 1 / -1;
