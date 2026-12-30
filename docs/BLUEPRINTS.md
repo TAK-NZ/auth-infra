@@ -25,7 +25,7 @@ A change to either file therefore reaches the instance only when Authentik's hou
 | `tak-aiinfra-setup.yaml` | TAK - AiInfra Service Account Setup | Scoped service account for ai-infra's bot provisioner |
 | `tak-flows.yaml` | TAK - Flows and sources | Login, passkey login, password change, user settings, enrollment and recovery flows, with their stages, prompts and policies, the MFA rules, the password policy and the IP lock on the login and recovery flows. The name predates the removal of the social login sources and stays, because other blueprints refer to it |
 | `tak-cleanup.yaml` | TAK - Cleanup of removed objects | Deletes objects that earlier versions created (the Google and Apple sources and their flows, the captcha stage, the administrator-only MFA stage, the second passkey flow `tak-passwordless-flow`, the flow `tak-password-change`, the login stage of the recovery flow). Can be deleted once every instance has applied it |
-| `tak-branding-change.yaml` | TAK - Branding change | Default brand: custom CSS (passkey button label, hidden Connected services tab and Save button), the user settings flow, English as the language, `tak-auth` as the login flow and `tak-recovery-flow` as the recovery flow. Applies `tak-flows.yaml` first |
+| `tak-branding-change.yaml` | TAK - Branding change | Default brand: custom CSS (passkey button label, 200px square logo on the login and recovery pages, hidden Connected services tab and Save button), the user settings flow, English as the language, `tak-auth` as the login flow and `tak-recovery-flow` as the recovery flow. Applies `tak-flows.yaml` first |
 
 ## What is not here
 
