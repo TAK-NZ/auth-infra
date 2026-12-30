@@ -80,6 +80,18 @@ entries:
       .pf-l-stack__item:has(ak-user-token-list) {
           display: none !important;
       }
+      /* Login and recovery flows: show the square TAK.NZ logo (tak-nz-logo.png, which Dockerfile.tak-nz copies to
+         icon.png), 200px high, in place of the wide brand logo. The brand logo setting is left alone because the
+         dashboard header uses it too. The image stays in the page, transparent, so that its alt text is kept, and
+         the logo is drawn behind it: replacing an image with the CSS content property does not work everywhere. */
+      .pf-c-login__main-header.pf-c-brand {
+          background: url("/static/dist/assets/icons/icon.png") center / contain no-repeat content-box;
+      }
+      .pf-c-login__main-header.pf-c-brand img.branding-logo {
+          width: 197px;
+          height: 200px;
+          opacity: 0;
+      }
       /* Ensures the footer link content stays centered and aligned */
       ak-brand-links[name="flow-links"] li[data-index="0"] {
           grid-column: 1 / -1;
