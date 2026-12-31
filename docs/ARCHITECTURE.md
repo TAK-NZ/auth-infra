@@ -183,7 +183,8 @@ The infrastructure implements a layered security model with dedicated security g
 - **No Broad Access**: VPC CIDR rules eliminated in favor of specific security group references
 
 ### 2. Encryption
-- **In Transit**: TLS 1.2+ for all communications
+- **In Transit**: TLS 1.2+ for all communications. The load balancer listeners (HTTPS and LDAPS) accept TLS 1.3 only
+  (`ELBSecurityPolicy-TLS13-1-3-FIPS-PQ-2025-09`).
 - **At Rest**: AWS KMS encryption for all data stores
 - **Key Management**: Separate KMS keys per environment
 
