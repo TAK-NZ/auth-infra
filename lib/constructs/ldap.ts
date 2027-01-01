@@ -169,9 +169,9 @@ export class Ldap extends Construct {
       port: 636,
       protocol: elbv2.Protocol.TLS,
       certificates: [{ certificateArn: props.network.sslCertificateArn }],
-      // TLS 1.2 (restricted suites) and 1.3 only, not the 2016-08 default that allows TLS 1.0 and 1.1. Hybrid
-      // post-quantum key exchange (ML-KEM) applies to TLS 1.3 clients that offer it.
-      sslPolicy: elbv2.SslPolicy.TLS13_12_RES_PQ
+      // TLS 1.3 only, FIPS variant, not the 2016-08 default that allows TLS 1.0 and 1.1. Hybrid post-quantum key
+      // exchange (ML-KEM) applies to clients that offer it.
+      sslPolicy: elbv2.SslPolicy.FIPS_TLS13_13_PQ
     });
 
     // Create task execution role

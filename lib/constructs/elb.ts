@@ -96,13 +96,13 @@ export class Elb extends Construct {
       })
     });
 
-    // Create HTTPS listener. TLS 1.2 (restricted suites) and 1.3 only, with hybrid post-quantum key exchange (ML-KEM)
-    // for TLS 1.3 clients that offer it: without sslPolicy AWS applies ELBSecurityPolicy-2016-08, which still allows
-    // TLS 1.0 and 1.1 and CBC suites.
+    // Create HTTPS listener. TLS 1.3 only, FIPS variant, with hybrid post-quantum key exchange (ML-KEM) for clients
+    // that offer it: without sslPolicy AWS applies ELBSecurityPolicy-2016-08, which still allows TLS 1.0 and 1.1 and
+    // CBC suites.
     this.httpsListener = this.loadBalancer.addListener('HttpsListener', {
       port: 443,
       certificates: [{ certificateArn: props.network.sslCertificateArn }],
-      sslPolicy: elbv2.SslPolicy.TLS13_12_RES_PQ,
+      sslPolicy: elbv2.SslPolicy.FIPS_TLS13_13_PQ,
       defaultAction: elbv2.ListenerAction.fixedResponse(503, {
         contentType: 'text/html',
         messageBody: '<h1>Service Temporarily Unavailable</h1><p>AuthInfra is starting up...</p>'
